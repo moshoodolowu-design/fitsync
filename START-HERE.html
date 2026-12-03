@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FitSync Elite — Start Here</title>
+<style>
+:root{--bg:#090d16;--card:#161f30;--text:#e2e8f0;--muted:#94a3b8;--accent:#3b82f6;--green:#10b981;--border:#26334d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.9rem;margin:.2em 0 .4em}h2{font-size:1.35rem;margin:2em 0 .5em;padding-top:.6em;border-top:1px solid var(--border);color:#93c5fd}
+p,li{color:var(--text)}li{margin:.35em 0}a{color:#60a5fa}strong{color:#f8fafc}hr{display:none}
+code{background:#0d1320;border:1px solid var(--border);padding:1px 6px;border-radius:5px;font-size:.88em;word-break:break-word}
+.code{position:relative;margin:12px 0}.code pre{background:#0d1320;border:1px solid var(--border);border-radius:10px;padding:14px;overflow-x:auto;margin:0}
+.code pre code{background:none;border:none;padding:0;font-size:.82rem;line-height:1.5;word-break:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:.75rem;cursor:pointer}
+blockquote{margin:14px 0;padding:10px 14px;background:rgba(16,185,129,.1);border-left:4px solid var(--green);border-radius:6px}blockquote p{margin:.3em 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:12px 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
+.top{position:sticky;top:0;background:rgba(9,13,22,.92);backdrop-filter:blur(6px);padding:8px 18px;border-bottom:1px solid var(--border);font-size:.85rem;color:var(--muted);z-index:5}
+</style></head><body>
+<div class="top">FitSync Elite · step-by-step setup guide · v2.3.0</div>
+<main>
+<h1>FitSync Elite: Start Here</h1>
+<p>This guide takes you from nothing to a working fitness app on your phone, with automatic step syncing. You don't need to know how to code. Everything is free except an optional $25 Google Play fee at the very end.</p>
+<p><strong>Time:</strong> about 40 minutes for the web app (Parts 1–5), then about 30 more for the Android app with automatic steps (Parts 6–7).
+<strong>You need:</strong> a computer (Windows, Mac or Chromebook), your Android phone, an email address, and a web browser (Chrome or Edge works best).</p>
+<blockquote>
+<p><strong>Do Parts 1–5 first.</strong> The web app is useful on its own, and the Android app depends on it.</p>
+</blockquote>
+<hr />
+<h2>Before you start: pick two names</h2>
+<ol>
+<li><strong>Your GitHub username.</strong> You'll create it in Part 1, e.g. <code>jsmith</code>. Use lowercase letters and numbers only.</li>
+<li><strong>Your repository name.</strong> Use <code>fitsync</code>.</li>
+</ol>
+<p>Your app's web address will be:</p>
+<p><code>https://YOURUSERNAME.github.io/fitsync/</code></p>
+<p>Write it down with your real username. It must be exactly right in Part 2, including the slash at the end.</p>
+<hr />
+<h2>Part 1: Create two free accounts (5 min)</h2>
+<ol>
+<li>Go to <strong>github.com</strong> and sign up. Verify your email. GitHub will store your files, host your web app, and build your Android app.</li>
+<li>Go to <strong>supabase.com</strong>, click <strong>Start your project</strong>, and sign in with your GitHub account. Supabase is the database that stores your logs and handles sign-in.</li>
+</ol>
+<p>No credit card is needed for either.</p>
+<hr />
+<h2>Part 2: Set up the database (10 min)</h2>
+<p><strong>2a. Create the project</strong>
+1. In Supabase, click <strong>New project</strong>. Name it <code>fitsync</code>.
+2. Set a database password (save it somewhere; the app doesn't need it). Pick the region closest to you. Click <strong>Create new project</strong> and wait about 2 minutes.</p>
+<p><strong>2b. Create the tables</strong>
+1. Unzip the file I gave you (Windows: right-click → <strong>Extract All</strong>; Mac: double-click).
+2. In Supabase, open <strong>SQL Editor</strong> (left menu) → <strong>New query</strong>.
+3. Open <code>setup.sql</code> from the unzipped folder in Notepad (Windows) or TextEdit (Mac). Select all, copy, paste into Supabase, and click <strong>Run</strong>.
+4. ✅ You should see <strong>Success. No rows returned.</strong></p>
+<p><strong>2c. Copy your two keys</strong>
+1. Open <strong>Project Settings</strong> (gear icon) → <strong>API Keys</strong> (or <strong>API</strong>; menus get renamed from time to time).
+2. Copy the <strong>Project URL</strong> (looks like <code>https://abcdxyz.supabase.co</code>).
+3. Copy the <strong>anon public</strong> key. If you only see a <strong>Publishable key</strong>, use that. Paste both into a note for the next part.
+4. ⚠️ Never use the <strong>service_role</strong> or <strong>secret</strong> key. It would give anyone full access to your data.</p>
+<p><strong>2d. Tell Supabase your web address</strong>
+1. Go to <strong>Authentication → URL Configuration</strong>.
+2. <strong>Site URL:</strong> paste <code>https://YOURUSERNAME.github.io/fitsync/</code>
+3. <strong>Redirect URLs:</strong> click <strong>Add URL</strong> and add both of these:
+   - <code>https://YOURUSERNAME.github.io/fitsync/</code>
+   - <code>com.fitsync.elite://auth</code> (this one lets the Android app finish signing in)
+4. Click <strong>Save</strong>.</p>
+<hr />
+<h2>Part 3: Put your settings into the app (5 min)</h2>
+<p>Edit three small text files in the unzipped folder. Use <strong>Notepad</strong> on Windows. On Mac use <strong>TextEdit</strong> and choose <strong>Format → Make Plain Text</strong> first. Keep the quotation marks straight.</p>
+<p><strong>3a. <code>config.js</code></strong>: put your two values between the quotes:</p>
+<div class="code"><button class="copy" type="button" onclick="copyCode(this)">Copy</button><pre><code>SUPABASE_URL: &quot;https://abcdxyz.supabase.co&quot;,
+SUPABASE_ANON_KEY: &quot;paste-your-anon-key-here&quot;,
+</code></pre></div>
+<p>Leave everything else as it is. Save.</p>
+<p><strong>3b. <code>privacy.html</code></strong>: find <code>[YOUR CONTACT EMAIL]</code> and replace it with your email. Save.</p>
+<p><strong>3c. <code>android-app/android/app/src/main/res/values/strings.xml</code></strong>: find this line and replace the web address with yours:</p>
+<div class="code"><button class="copy" type="button" onclick="copyCode(this)">Copy</button><pre><code>&lt;string name=&quot;privacy_policy_url&quot;&gt;https://YOURUSERNAME.github.io/fitsync/privacy.html&lt;/string&gt;
+</code></pre></div>
+<p>Save all three.</p>
+<hr />
+<h2>Part 4: Put it on GitHub and publish the web app (10 min)</h2>
+<ol>
+<li>On github.com click <strong>+</strong> (top right) → <strong>New repository</strong>. Name: <code>fitsync</code>. Choose <strong>Public</strong>. Click <strong>Create repository</strong>.</li>
+<li>On the next page click the link <strong>uploading an existing file</strong>.</li>
+<li>Open the unzipped <code>fitsync-elite-pwa</code> folder. Select <strong>everything inside it</strong> (all files and folders), not the folder itself. Drag it all into the GitHub page. Use Chrome or Edge, since Safari can be unreliable with folders.</li>
+<li>Wait for the upload bar to finish. Scroll down and click <strong>Commit changes</strong>.
+   - The project is about 80 files, which fits in one upload (GitHub's limit is 100). If GitHub still complains, upload the top-level files first, then the <code>android-app</code> folder.</li>
+<li>Turn on hosting: in your repo click <strong>Settings → Pages</strong>. Under <strong>Build and deployment</strong>, set <strong>Source</strong> to <strong>Deploy from a branch</strong>. Choose branch <strong>main</strong> and folder <strong>/ (root)</strong>, then <strong>Save</strong>.</li>
+<li>Wait 1–3 minutes and refresh the Pages screen until it says your site is live. Open <code>https://YOURUSERNAME.github.io/fitsync/</code>.</li>
+<li>✅ You should see FitSync Elite.</li>
+</ol>
+<blockquote>
+<p>The repository is public, and so is your <code>config.js</code>. That's fine. The Supabase anon key is designed to be public, and your data is protected by database rules. Just never put a secret key in it.</p>
+</blockquote>
+<hr />
+<h2>Part 5: Try it on your phone (5 min)</h2>
+<ol>
+<li>On your Android phone, open your web address in <strong>Chrome</strong>.</li>
+<li>Enter your email and tap <strong>Email me a sign-in link</strong>. Open the email on the same phone and tap the link. You should land back in FitSync, signed in.
+   - The email can take a minute. Check spam.</li>
+<li>Install it: Chrome menu <strong>⋮ → Install app</strong> (or <strong>More → Install FitSync as an app</strong> inside FitSync).</li>
+<li>Take it for a spin: search a food on the <strong>Food</strong> tab, log a set on <strong>Lifts</strong>.</li>
+</ol>
+<p>🎉 You now have a working app. Stop here if you only want the web version. Continue for automatic steps.</p>
+<hr />
+<h2>Part 6: Build the Android app (15 min)</h2>
+<p>You don't need Android Studio. GitHub builds it for you in the cloud.</p>
+<p><strong>6a. Add the build recipe</strong>
+<em>(If your repo already shows a <code>.github</code> folder, the recipe was uploaded with everything else: open <code>.github/workflows/android-apk.yml</code> to check it, then skip to 6b.)</em>
+1. In your repo click <strong>Add file → Create new file</strong>.
+2. In the name box, type exactly: <code>.github/workflows/android-apk.yml</code> (typing each <code>/</code> makes a folder).
+3. Paste this into the big text area:</p>
+<div class="code"><button class="copy" type="button" onclick="copyCode(this)">Copy</button><pre><code class="language-yaml">name: Build Android APK
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run sync
+      - run: chmod +x android/gradlew
+      - run: ./gradlew assembleDebug --no-daemon -Pvc=${{ github.run_number }}
+        working-directory: android-app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fitsync-elite-debug-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+</code></pre></div>
+<ol start="4">
+<li>Click <strong>Commit changes</strong> (twice if asked).</li>
+</ol>
+<p><strong>6b. Run the build</strong>
+1. Click the <strong>Actions</strong> tab. On the left click <strong>Build Android APK</strong>, then <strong>Run workflow</strong> (the button on the right) → <strong>Run workflow</strong>.
+2. Wait about 8–12 minutes. A yellow dot means running; a green ✅ means done.
+3. ❌ If it turns red, jump to <strong>When something goes wrong</strong> below.</p>
+<p><strong>6c. Download and install</strong>
+1. Click the finished run. Scroll to <strong>Artifacts</strong> and click <strong>fitsync-elite-debug-apk</strong> to download a zip.
+2. Get it onto your phone: easiest is to download it in Chrome on the phone itself. Otherwise send it to yourself by email or Google Drive.
+3. On the phone, open the <strong>Files</strong> app, tap the zip to extract it, then tap <strong>app-debug.apk</strong>.
+4. Android asks permission to <strong>install unknown apps</strong> for the app you opened it from (Files or Chrome). Allow it once.
+5. If Play Protect says the app is unverified, tap <strong>Install anyway</strong>. It's your own app.</p>
+<p><strong>6d. Sign in inside the app</strong>
+1. Open <strong>FitSync Elite</strong> and tap <strong>Email me a sign-in link</strong>. Use the same email as before. Your data from the web app appears.
+2. Open the email, tap the link, and when Android asks which app to open it with, choose <strong>FitSync Elite</strong>.</p>
+<hr />
+<h2>Part 7: Turn on automatic steps, reminders and exports (5 min)</h2>
+<p><strong>7a. Steps</strong>
+1. Open the <strong>More</strong> tab → <strong>Automatic Step Sync</strong> → <strong>Connect Health Connect</strong>.
+2. Android shows a permission screen. Allow <strong>Steps</strong>.
+   - Android 14 or newer has Health Connect built in. On older versions the app will offer a Play Store link to install it. Do that, then tap Connect again.
+3. Make sure your watch or fitness app writes to Health Connect. In <strong>Samsung Health</strong>: Settings → Health Connect → allow steps. In <strong>Fitbit, Garmin, Google Fit</strong> and others, look for a Health Connect or connected-apps setting in that app.
+4. Back in FitSync tap <strong>Sync now</strong>. ✅ Today's steps appear at the top, marked ⌚ <strong>Steps (synced)</strong>.</p>
+<p>If the numbers look doubled, set <strong>Data source</strong> to your tracker (for example Samsung Health) instead of All sources.</p>
+<p><strong>7b. Reminders</strong>
+1. <strong>More → Reminders</strong>: switch on what you want and set the times. Tap <strong>Enable notifications</strong> when asked.
+2. Tap <strong>Send test</strong>, then lock your phone. A notification should arrive in about 5 seconds.
+3. If reminders don't ring later: Android <strong>Settings → Apps → FitSync Elite → Battery → Unrestricted</strong>.
+4. Open the app at least once every week or two. It plans reminders ahead each time you use it.</p>
+<p><strong>7c. Exports</strong>
+<strong>More → Export your data</strong> opens Android's share sheet. Pick Drive, Files or email to keep the file.</p>
+<hr />
+<h2>When something goes wrong</h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your GitHub address shows a 404 page</td>
+<td>Wait 3 minutes and refresh. Check Settings → Pages is set to <strong>main</strong> and <strong>/ (root)</strong>, and your address ends in <code>/fitsync/</code>.</td>
+</tr>
+<tr>
+<td>Banner says <strong>Cloud not configured</strong></td>
+<td><code>config.js</code> wasn't updated, or your browser kept the old copy. Edit <code>config.js</code> on GitHub (pencil icon), commit, then open the site twice, or clear site data in Chrome.</td>
+</tr>
+<tr>
+<td>The sign-in email never arrives</td>
+<td>Check spam. Supabase's built-in email is limited (a few per hour, and may only send to your own account email). Wait an hour or try again. For friends, see "Inviting friends" below.</td>
+</tr>
+<tr>
+<td>The sign-in link says "invalid" or "redirect"</td>
+<td>A web address in Part 2d is wrong or missing. It must match exactly, including the final <code>/</code>.</td>
+</tr>
+<tr>
+<td>Build shows a red ❌</td>
+<td>Click the failed run → click the step with the red ✗ → copy the last 30 lines of text and send them to me.</td>
+</tr>
+<tr>
+<td>"App not installed"</td>
+<td>Remove any older FitSync app first (hold the icon → App info → Uninstall), then install again.</td>
+</tr>
+<tr>
+<td>Steps show 0</td>
+<td>In <strong>Manage in Health Connect</strong>, check FitSync has Steps access, and that your watch app is writing to Health Connect. Try Data source = All sources.</td>
+</tr>
+<tr>
+<td>No notifications</td>
+<td>Allow notifications in Android Settings → Apps → FitSync Elite → Notifications, and set Battery to Unrestricted.</td>
+</tr>
+<tr>
+<td>Sign-in link opens a browser tab instead of the app</td>
+<td>In Android, choose <strong>FitSync Elite</strong> if asked, and make sure you requested the link from inside the Android app, not the web version.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Good to know</strong>
+- <strong>Supabase free projects pause after about 7 days of no use.</strong> If the app can't sync, open supabase.com → your project → <strong>Restore</strong>. Using the app regularly keeps it awake.
+- <strong>Updating the app later:</strong> edit the files on GitHub, then run <strong>Build Android APK</strong> again and install the new APK over the old one. Your data stays. The web version updates by itself within minutes.
+- <strong>Backups:</strong> being signed in backs your data up. You can also export a JSON backup from More.
+- <strong>Inviting friends:</strong> they can use the web version or install the APK you built. Supabase's free email service is limited, so for more than a couple of people add a free email provider later (I can walk you through it).
+- <strong>Google sign-in</strong> and <strong>a Play Store listing</strong> are optional extras. Skip them for now.</p>
+<hr />
+<h2>If you get stuck</h2>
+<p>Tell me <strong>which Part and step number</strong> you're on and what you see on screen (a screenshot works well). For build errors, paste the last 30 lines of the red step.</p>
+</main>
+<script>
+function copyCode(btn){const t=btn.parentElement.querySelector('code').innerText;
+(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy',1500)},()=>{const r=document.createRange();r.selectNodeContents(btn.parentElement.querySelector('code'));const s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='Select + copy';});}
+</script></body></html>

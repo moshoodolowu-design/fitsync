@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FitSync Elite</string>
+    <string name="title_activity_main">FitSync Elite</string>
+    <string name="package_name">com.fitsync.elite</string>
+    <string name="custom_url_scheme">com.fitsync.elite</string>
+    <!-- Shown by Health Connect when the user taps "privacy policy". REPLACE with your hosted privacy.html address. -->
+    <string name="privacy_policy_url">https://moshoodolowu-design.github.io/fitsync/privacy.html</string>

@@ -1,0 +1,26 @@
+{
+  "name": "fitsync-elite-android",
+  "version": "2.3.0",
+  "private": true,
+  "description": "FitSync Elite Android app (Capacitor wrapper with Health Connect step sync)",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.js",
+    "sync": "node scripts/sync-web.js && cap sync android",
+    "open": "cap open android",
+    "build:debug": "node scripts/sync-web.js && cap sync android && cd android && ./gradlew assembleDebug",
+    "build:release": "node scripts/sync-web.js && cap sync android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3",
+    "capacitor-health": "^8.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

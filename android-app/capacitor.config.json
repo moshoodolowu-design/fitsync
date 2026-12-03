@@ -1,0 +1,17 @@
+{
+  "appId": "com.fitsync.elite",
+  "appName": "FitSync Elite",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_fitsync",
+      "iconColor": "#10B981"
+    }
+  }
+}
