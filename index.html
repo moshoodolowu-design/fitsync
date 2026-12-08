@@ -292,6 +292,43 @@
     .macro-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; font-size: .9rem; }
     .macro-top span { font-weight: 600; } .macro-top strong { font-weight: 800; font-size: .88rem; }
 
+    /* ============ v3.1: tappable cards, detail sheet, insights, achievements ============ */
+    :root { --sleep:#6366f1; --toast-act:#8ab8ff; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sleep:#818cf8; --toast-act:#1d6ff2; } }
+    :root[data-theme="dark"] { --sleep:#818cf8; --toast-act:#1d6ff2; }
+    .tap { cursor: pointer; transition: transform .12s ease, background .12s ease; user-select: none; -webkit-user-select: none; }
+    .tap:active { transform: scale(.985); background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
+    .tap:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .tile.tap .tile-head::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
+    .streak-badge, .score-badge { border: none; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 700; }
+    .meal-head { cursor: pointer; }
+    .toast { display: flex; align-items: center; gap: 14px; } .toast.act { pointer-events: auto; }
+    .toast button { background: none; border: none; color: var(--toast-act); font-weight: 800; padding: 2px 4px; width: auto; font-size: .85rem; }
+
+    .d-hero { text-align: center; padding: 6px 0 2px; } .d-big { font-size: 2.9rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; } .d-big small { font-size: 1.1rem; font-weight: 600; color: var(--muted); }
+    .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 170px; }
+    .bar-col { display: grid; grid-template-rows: 16px 1fr 18px; gap: 4px; height: 100%; min-width: 0; text-align: center; }
+    .bar-val { font-size: .64rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+    .bar-track { position: relative; background: var(--track); border-radius: 9px; overflow: hidden; display: flex; align-items: flex-end; }
+    .bar-fill { width: 100%; border-radius: 9px; transition: height .4s ease; }
+    .bar-goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted); opacity: .6; }
+    .bar-lbl { font-size: .72rem; font-weight: 700; color: var(--muted); } .bar-col.cur .bar-lbl { color: var(--text); }
+    .stats { text-align: center; } .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 12px 6px; }
+    .stat b { display: block; font-size: 1.05rem; } .stat small { color: var(--muted); font-size: .7rem; font-weight: 600; }
+
+    .ins { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); } .ins:first-child { border-top: none; padding-top: 2px; }
+    .ins-ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+    .ins-warn .ins-ic { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+    .ins-good .ins-ic { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+    .ins-tx { flex: 1; font-size: .9rem; line-height: 1.35; }
+
+    .ach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ach { background: var(--surface2); border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+    .ach.on { background: color-mix(in srgb, var(--good) 9%, var(--surface)); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+    .ach-top { display: flex; justify-content: space-between; align-items: center; } .ach .em { font-size: 1.6rem; filter: grayscale(1); opacity: .45; } .ach.on .em { filter: none; opacity: 1; }
+    .ach-check { width: 22px; height: 22px; border-radius: 50%; background: var(--good); color: #fff; display: grid; place-items: center; } .ach-check svg { width: 13px; height: 13px; }
+    .ach b { font-size: .92rem; } .ach small { color: var(--muted); font-size: .72rem; font-weight: 600; } .ach .progress-bg { margin: 3px 0; height: 5px; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -367,9 +404,12 @@
 <!-- ======================= HOME ======================= -->
 <main>
 <section class="page active" id="page-home">
-  <div class="chips-row"><span class="streak-badge" id="streak-badge">🔥 0 days</span><span class="score-badge" id="score-badge">⚡ Readiness 92%</span></div>
+  <div class="chips-row">
+    <button class="streak-badge" id="streak-badge" onclick="switchTab('progress','overview')">🔥 0 days</button>
+    <button class="score-badge" id="score-badge" onclick="openDetail('readiness')">⚡ Readiness 92%</button>
+  </div>
   <div class="stack">
-    <div class="card hero">
+    <div class="card hero tap" data-go="diary" role="button" tabindex="0" aria-label="Open food diary">
       <div class="ring-box" data-ring="cal-arc" data-size="150" data-sw="15" data-color="var(--cal)">
         <div class="ring-center"><b id="ring-rem">0</b><small id="ring-rem-label">kcal left</small></div>
       </div>
@@ -380,7 +420,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card tap" data-go="nutrition" role="button" tabindex="0" aria-label="Open nutrition details">
       <div class="macros">
         <div class="macro"><small>Protein</small><div class="progress-bg"><div class="progress-fill pro-bar" id="pro-bar"></div></div><b><span id="pro-val">0</span></b><small>/ <span id="pro-goal">0</span> g</small></div>
         <div class="macro"><small>Carbs</small><div class="progress-bg"><div class="progress-fill carb-bar" id="carb-bar"></div></div><b><span id="carb-val">0</span></b><small>/ <span id="carb-goal">0</span> g</small></div>
@@ -389,14 +429,19 @@
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-head"><h3>Insights</h3><span class="item-meta">Based on your day</span></div>
+      <div id="home-insights"></div>
+    </div>
+
     <div class="grid-2">
-      <div class="card tile">
+      <div class="card tile tap" data-go="steps" role="button" tabindex="0" aria-label="Open steps details">
         <div class="tile-head"><span class="dot" style="background:var(--steps)"><svg><use href="#i-steps"/></svg></span>Steps</div>
         <div class="tile-ring"><div class="ring-box" data-ring="steps-arc" data-size="104" data-sw="11" data-color="var(--steps)"><div class="ring-center"><b id="steps-val">0</b><small>of <span id="steps-goal">8,000</span></small></div></div></div>
         <div class="tile-foot" id="steps-src">Daily steps</div>
         <div class="tile-actions"><button class="mini-btn" onclick="addSteps(1000)">+1k</button><button class="mini-btn" id="steps-sync-btn" style="display:none" onclick="syncHealth(true)">Sync</button></div>
       </div>
-      <div class="card tile">
+      <div class="card tile tap" data-go="water" role="button" tabindex="0" aria-label="Open water details">
         <div class="tile-head"><span class="dot" style="background:var(--water)"><svg><use href="#i-drop"/></svg></span>Water</div>
         <div class="tile-ring"><div class="ring-box" data-ring="water-arc" data-size="104" data-sw="11" data-color="var(--water)"><div class="ring-center"><b><span id="water-val">0</span></b><small>of <span id="water-goal">2500</span> ml</small></div></div></div>
         <div class="tile-foot"><span id="water-pct">0</span>% of goal</div>
@@ -405,18 +450,31 @@
     </div>
 
     <div class="grid-2">
-      <div class="card tile" id="tile-workout">
+      <div class="card tile tap" id="tile-workout" data-go="train" role="button" tabindex="0" aria-label="Open workout">
         <div class="tile-head"><span class="dot" style="background:var(--workout)"><svg><use href="#i-dumbbell"/></svg></span>Workout</div>
         <div id="tile-workout-body"></div>
       </div>
-      <div class="card tile" id="tile-body">
+      <div class="card tile tap" id="tile-body" data-go="body" role="button" tabindex="0" aria-label="Open weight trend">
         <div class="tile-head"><span class="dot" style="background:var(--body)"><svg><use href="#i-scale"/></svg></span>Weight</div>
         <div id="tile-body-body"></div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h3>This week</h3><button class="btn-text" onclick="switchTab('progress')">Progress ›</button></div>
+    <div class="grid-2">
+      <div class="card tile tap" data-go="sleep" role="button" tabindex="0" aria-label="Open sleep details">
+        <div class="tile-head"><span class="dot" style="background:var(--sleep)"><svg><use href="#i-moon"/></svg></span>Sleep</div>
+        <div class="tile-big" id="sleep-big">—</div>
+        <div class="item-meta" id="sleep-sub">Tap to log last night</div>
+        <div class="progress-bg"><div class="progress-fill" id="sleep-bar" style="background:var(--sleep)"></div></div>
+      </div>
+      <div class="card tile tap" data-go="fast" role="button" tabindex="0" aria-label="Open fasting timer">
+        <div class="tile-head"><span class="dot" style="background:var(--warn)"><svg><use href="#i-timer"/></svg></span>Fasting</div>
+        <div id="fast-body"></div>
+      </div>
+    </div>
+
+    <div class="card tap" data-go="week" role="button" tabindex="0" aria-label="Open weekly progress">
+      <div class="card-head"><h3>This week</h3><span class="btn-text" style="padding:0;">Progress ›</span></div>
       <div id="home-week"></div>
     </div>
   </div>
@@ -527,6 +585,7 @@
 
   <div class="subpane active" data-subgroup="progress" data-sub="overview">
     <div class="card"><div class="card-head"><h3>Weekly summary</h3><span style="display:flex; gap:6px;"><button type="button" class="mini-btn" onclick="copyWeeklySummary()">Copy</button><button type="button" class="mini-btn" onclick="shareWeeklySummary()">Share</button></span></div><div id="weekly-summary"></div></div>
+    <div class="card"><div class="card-head"><h3>Achievements</h3><span class="item-meta" id="ach-count"></span></div><div id="ach-grid" class="ach-grid"></div></div>
     <div class="card"><div class="card-head"><h3>Body-fat goal</h3></div><div id="goal-eta-text" style="font-size:.9rem; line-height:1.5;">Log your weight and body-fat % to see fat mass remaining and a target date.</div></div>
   </div>
 
@@ -640,6 +699,12 @@
         <div><label>B12 goal (µg)</label><input type="number" id="g-b12" step="any" required /></div>
         <span></span>
       </div>
+      <div class="row-3">
+        <div><label>Steps goal</label><input type="number" id="g-steps" inputmode="numeric" required /></div>
+        <div><label>Water goal (ml)</label><input type="number" id="g-water" inputmode="numeric" required /></div>
+        <div><label>Sleep goal (h)</label><input type="number" id="g-sleep" step="0.5" inputmode="decimal" required /></div>
+      </div>
+      <div class="row-3"><div><label>Workouts / week</label><input type="number" id="g-workouts" min="1" max="7" inputmode="numeric" required /></div><span></span><span></span></div>
       <button type="submit" class="add-btn">Save Custom Goals</button>
     </form></div>
   </div>
@@ -672,10 +737,18 @@
     <div class="stack">
 <details class="help" open><summary>Getting started</summary><div class="help-body"><ol>
   <li><strong>Home</strong> shows today at a glance: calories left, macros, steps, water, workout and weight. Use the week strip at the top to change day.</li>
+  <li><strong>Every card is tappable.</strong> Calories opens the Diary, Macros opens Nutrition, and Steps, Water, Sleep and Fasting open detail screens with a 7-day chart and quick actions. Small buttons inside a card (like +250 ml) act on their own.</li>
   <li>Tap the blue <strong>+</strong> to add food, a workout set, water, steps or your weight from anywhere.</li>
   <li><strong>Diary</strong> lists each meal. Tap <strong>+</strong> on a meal to add food, or tap a food to change its portion or delete it.</li>
   <li><strong>Train</strong> has today’s plan, your logged sets and a rest timer. <strong>Progress</strong> has charts and weekly summaries. <strong>More</strong> holds goals, reminders, sync and settings.</li>
   <li>Set your calorie and macro goals first: <em>More → Goals &amp; calculator</em>.</li></ol></div></details>
+
+<details class="help"><summary>Insights, fasting &amp; achievements</summary><div class="help-body"><ul class="plain">
+  <li><strong>Insights</strong> on Home look at your day and suggest one to three helpful nudges: protein or water running behind, being over your calories, short sleep, joint-pain trends and more. Tap the small button on a tip to act on it.</li>
+  <li><strong>Fasting:</strong> tap the Fasting tile, pick a goal (12–24 hours) and start. In the Android app you get a notification when you reach the goal.</li>
+  <li><strong>Achievements</strong> (Progress → Overview) unlock as you build streaks, set records, hit step and water goals and more. New ones pop up as a message.</li>
+  <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
+  <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
   <li><strong>Search:</strong> type a food or brand and tap Search. Results come from the USDA database and Open Food Facts, plus your own past foods. Tap one, choose an amount (grams, ounces or servings), then log it.</li>
@@ -749,6 +822,12 @@
 
 <!-- ======================= SHEETS ======================= -->
 <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheets()"></div>
+
+<section class="sheet" id="sheet-detail" aria-hidden="true" role="dialog" aria-label="Details">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head"><h3 id="detail-title">Details</h3><button type="button" class="btn-text" onclick="closeSheets()">Done</button></div>
+  <div class="sheet-body" id="detail-body"></div>
+</section>
 
 <section class="sheet" id="sheet-add" aria-hidden="true" role="dialog" aria-label="Quick add">
   <div class="sheet-grab"></div>
@@ -891,8 +970,17 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.0.0';
+    const APP_VERSION = '3.1.0';
     const CHANGELOG = [
+      { v: '3.1.0', d: '2026-12-07', items: [
+        'Every Home card is now tappable: Steps, Water, Sleep and Fasting open detail screens with a 7-day chart, quick actions and goal setting',
+        'Insights: personalised nudges based on your day (protein, water, calories, sleep, recovery, streaks)',
+        'Intermittent fasting timer with goal notifications in the Android app',
+        'Sleep tile and a readiness breakdown',
+        'Achievements with progress bars, and a weekly workout goal',
+        'Undo for deleted foods and sets, and Undo for water',
+        'New goals: steps, water, sleep and workouts per week'
+      ]},
       { v: '3.0.0', d: '2026-12-05', items: [
         'Completely redesigned interface: Home dashboard with calorie ring, macro bars and tiles for steps, water, workout and weight',
         'MyFitnessPal-style Diary with a card per meal and a quick Add button',
@@ -949,7 +1037,6 @@
     const cleanId = v => String(v == null ? uuid() : v).replace(/[^\w-]/g, '_').slice(0, 64) || uuid();
     const todayStr = () => new Date().toLocaleDateString('en-CA');
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
-    function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
 
     const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
     const SHORT_DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -996,10 +1083,10 @@
     const save = (k, v) => { try { localStorage.setItem(sk(k), JSON.stringify(v)); } catch (e) { toast('Device storage is full'); } };
 
     let meals = [], lifts = [], bios = {}, goals = {}, weeklySchedule = {}, presets = [], outbox = [], lastPull = {}, profile = {};
-    let savedMeals = [], workoutTemplates = [], reminders = {}, healthCfg = {};
+    let savedMeals = [], workoutTemplates = [], reminders = {}, healthCfg = {}, fasting = {};
     let currentPlannerDay = 1;
 
-    const defaultGoals = () => ({ cals: 2050, pro: 165, carb: 185, fat: 65, fib: 32, water: 2500, steps: 8000, targetBf: 15, sugar: 50, sodium: 2300, iron: 18, calcium: 1000, b12: 2.4 });
+    const defaultGoals = () => ({ cals: 2050, pro: 165, carb: 185, fat: 65, fib: 32, water: 2500, steps: 8000, targetBf: 15, sugar: 50, sodium: 2300, iron: 18, calcium: 1000, b12: 2.4, sleep: 8, workouts: 3 });
     const defaultPresets = [
       { name: 'Greek Yogurt 0% + Hemp Seeds & Berries', cat: 'Breakfast', cals: 340, pro: 38, carb: 24, fat: 10, fib: 6 },
       { name: '2 Whole Eggs + 1 Cup Egg Whites Scramble', cat: 'Breakfast', cals: 260, pro: 38, carb: 2, fat: 10, fib: 0 },
@@ -1079,11 +1166,12 @@
       savedMeals = load('savedMeals', []); workoutTemplates = load('workoutTemplates', []);
       reminders = Object.assign(defaultReminders(), load('reminders', {}));
       healthCfg = Object.assign({ on: false, calories: false, origin: '', custom: '', last: 0, msg: '' }, load('health', {}));
+      fasting = Object.assign(defaultFasting(), load('fasting', {})); achSeen = null;
     }
     function persist() {
       save('meals', meals); save('lifts', lifts); save('bios', bios); save('goals', goals);
       save('schedule', weeklySchedule); save('presets', presets);
-      save('savedMeals', savedMeals); save('workoutTemplates', workoutTemplates);
+      save('savedMeals', savedMeals); save('workoutTemplates', workoutTemplates); save('fasting', fasting);
     }
 
     // One-time import of data from the old single-file v1 app (same browser origin)
@@ -1151,7 +1239,7 @@
       meals.forEach(queueMeal); lifts.forEach(queueLift);
       Object.keys(bios).forEach(d => { if (bios[d]) syncDayBio(d); });
       syncGoals(); syncSchedule(); syncPresets();
-      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders);
+      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders); queueState('fasting', fasting);
     }
 
     async function processOutbox() {
@@ -1224,6 +1312,7 @@
         else if (r.key === 'saved_meals' && Array.isArray(r.payload)) savedMeals = r.payload;
         else if (r.key === 'workout_templates' && Array.isArray(r.payload)) workoutTemplates = r.payload;
         else if (r.key === 'reminders' && r.payload) reminders = Object.assign(defaultReminders(), r.payload);
+        else if (r.key === 'fasting' && r.payload) fasting = Object.assign(defaultFasting(), r.payload);
         else if (r.key.startsWith('bio_') && r.payload) bios[r.key.slice(4)] = r.payload;
       }
     }
@@ -1685,11 +1774,6 @@
       persist(); render(); startTimer(90); toast('Set logged — rest timer started');
     });
 
-    function deleteItem(type, id) {
-      if (type === 'meal') { const m = meals.find(x => x.id === id); meals = meals.filter(x => x.id !== id); if (m && uid) enqueue('fs_meals', id, mealRow(m, true)); }
-      if (type === 'lift') { const l = lifts.find(x => x.id === id); lifts = lifts.filter(x => x.id !== id); if (l && uid) enqueue('fs_lifts', id, liftRow(l, true)); }
-      persist(); render();
-    }
     function clearSelectedDay() {
       const d = dateInput.value;
       if (!confirm(`Clear all logged entries for ${d}?`)) return;
@@ -1703,7 +1787,6 @@
     // ---------------- Body, water, steps ----------------
     const emptyBio = d => ({ date: d, water: 0, steps: 0, burn: 0, weight: '', bf: '', waist: '', chest: '', hips: '', arm: '', thigh: '', sleep: '', creatine: false, b12: false, elbow: false, knee: false });
     function getDayBio(d) { if (!bios[d]) bios[d] = emptyBio(d); return bios[d]; }
-    function addWater(ml) { const d = dateInput.value; getDayBio(d).water += ml; persist(); syncDayBio(d); render(); }
     function addSteps(c) { const d = dateInput.value, b = getDayBio(d); b.steps = (Number(b.steps) || 0) + c; b.stepsManual = (Number(b.stepsManual) || 0) + c; persist(); syncDayBio(d); render(); }
     $('health-form').addEventListener('submit', e => {
       e.preventDefault();
@@ -1850,19 +1933,19 @@
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#goals-form')) return;   // don't clobber typing
       $('g-cals').value = goals.cals; $('g-pro').value = goals.pro; $('g-carb').value = goals.carb; $('g-fat').value = goals.fat;
       $('g-fib').value = goals.fib || 32; $('g-target-bf').value = goals.targetBf || 15;
-      ['sugar', 'sodium', 'iron', 'calcium', 'b12'].forEach(k => { $('g-' + k).value = goals[k]; });
+      ['sugar', 'sodium', 'iron', 'calcium', 'b12', 'steps', 'water', 'sleep', 'workouts'].forEach(k => { $('g-' + k).value = goals[k]; });
     }
     $('goals-form').addEventListener('submit', e => {
       e.preventDefault();
       goals.cals = Number($('g-cals').value); goals.pro = Number($('g-pro').value); goals.carb = Number($('g-carb').value);
       goals.fat = Number($('g-fat').value); goals.fib = Number($('g-fib').value); goals.targetBf = Number($('g-target-bf').value) || 15;
-      ['sugar', 'sodium', 'iron', 'calcium', 'b12'].forEach(k => { goals[k] = Number($('g-' + k).value) || 0; });
+      ['sugar', 'sodium', 'iron', 'calcium', 'b12', 'steps', 'water', 'sleep', 'workouts'].forEach(k => { goals[k] = Number($('g-' + k).value) || goals[k]; });
       persist(); syncGoals(); render(); toast('Goals updated');
     });
 
     // ---------------- Backup ----------------
     function exportBackup() {
-      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders }, null, 2), 'application/json', false);
+      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders, fasting }, null, 2), 'application/json', false);
     }
     function importBackup(ev) {
       const file = ev.target.files[0]; if (!file) return;
@@ -1876,6 +1959,7 @@
           if (d.bios) bios = d.bios; if (d.presets) presets = d.presets; if (d.weeklySchedule) weeklySchedule = d.weeklySchedule;
           if (Array.isArray(d.savedMeals)) savedMeals = d.savedMeals; if (Array.isArray(d.workoutTemplates)) workoutTemplates = d.workoutTemplates;
           if (d.reminders) reminders = Object.assign(defaultReminders(), d.reminders);
+          if (d.fasting) fasting = Object.assign(defaultFasting(), d.fasting);
           persist(); save('reminders', reminders); renderAllUi(); if (uid) enqueueAllLocal(); toast('Backup restored');
         } catch (err) { alert('Invalid JSON backup file.'); }
         ev.target.value = '';
@@ -2809,7 +2893,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // ====================================================================
     const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
     const PAGES = ['home', 'diary', 'train', 'progress', 'more'];
-    const SHEETS = ['sheet-add', 'sheet-food', 'sheet-lift', 'sheet-body'];
+    const SHEETS = ['sheet-add', 'sheet-food', 'sheet-lift', 'sheet-body', 'sheet-detail'];
     const TAB_ALIAS = { meals: 'diary', lifts: 'train', planner: 'train', charts: 'progress', health: 'progress', squad: 'more' };
     const subState = { train: 'today', progress: 'overview' };
     let currentTab = 'home', moreOpen = null;
@@ -2943,8 +3027,8 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function renderMealCards(dayMeals) {
       return ['Breakfast', 'Lunch', 'Dinner', 'Snack'].map(cat => {
         const items = dayMeals.filter(m => (m.cat || 'Lunch') === cat), kc = Math.round(items.reduce((s, i) => s + i.cals, 0)), label = cat === 'Snack' ? 'Snacks' : cat;
-        return `<div class="card meal-card"><div class="meal-head"><div><div class="meal-title">${label}</div><div class="meal-sub">${items.length ? `${kc} kcal · ${items.length} item${items.length > 1 ? 's' : ''}` : 'Nothing logged yet'}</div></div>
-          <button class="round-btn" onclick="openFoodSheet('${cat}')" aria-label="Add food to ${label}">${ic('plus')}</button></div>
+        return `<div class="card meal-card"><div class="meal-head" onclick="openFoodSheet('${cat}')"><div><div class="meal-title">${label}</div><div class="meal-sub">${items.length ? `${kc} kcal · ${items.length} item${items.length > 1 ? 's' : ''}` : 'Nothing logged yet'}</div></div>
+          <button class="round-btn" onclick="event.stopPropagation(); openFoodSheet('${cat}')" aria-label="Add food to ${label}">${ic('plus')}</button></div>
           ${items.map(m => `<button class="food-row" onclick="editMeal('${esc(m.id)}')"><span class="food-main"><span class="food-name">${esc(m.name)}</span><span class="food-sub">P ${Math.round(m.pro)} · C ${Math.round(m.carb || 0)} · F ${Math.round(m.fat || 0)}</span></span><span class="food-kcal">${Math.round(m.cals)}</span></button>`).join('')}</div>`;
       }).join('');
     }
@@ -3002,7 +3086,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         ? `<div class="tile-big">${last}<small style="font-size:.9rem; font-weight:600;"> lbs</small></div><div class="item-meta">${prev != null ? `${last - prev > 0 ? '+' : ''}${r1(last - prev)} since last log` : 'First entry'}</div><button class="mini-btn" style="margin-top:6px" onclick="openBodySheet()">Log</button>`
         : `<div class="item-meta">No weight logged yet</div><button class="mini-btn" style="margin-top:6px" onclick="openBodySheet()">Log weight</button>`;
       const ws = weeklyStats(d);
-      $('home-week').innerHTML = `<div class="row-3" style="text-align:center;"><div><div class="tile-big">${ws.mDays}</div><div class="item-meta">days logged</div></div><div><div class="tile-big">${ws.wDays}</div><div class="item-meta">workouts</div></div><div><div class="tile-big">${ws.mDays ? ws.avgKcal.toLocaleString() : '—'}</div><div class="item-meta">avg kcal</div></div></div>`;
+      $('home-week').innerHTML = `<div class="row-3" style="text-align:center;"><div><div class="tile-big">${ws.mDays}</div><div class="item-meta">days logged</div></div><div><div class="tile-big">${ws.wDays}<small style="font-size:.9rem; color:var(--muted);">/${goals.workouts || 3}</small></div><div class="item-meta">workouts</div></div><div><div class="tile-big">${ws.mDays ? ws.avgKcal.toLocaleString() : '—'}</div><div class="item-meta">avg kcal</div></div></div>`;
 
       // body sheet inputs
       $('bio-weight').value = bio.weight || ''; $('bio-bf').value = bio.bf || ''; $('bio-waist').value = bio.waist || '';
@@ -3012,6 +3096,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
 
       renderBioTrend(); initGoalInputs(); populateLiftChartDropdown(); renderWeeklyMuscleTable(); renderWeeklyMacroTable(); updateSyncBadge();
       if (quickMode !== 'saved') renderQuick();
+      renderSleepTile(bio); renderFastTile(); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
       planNativeRemindersSoon();
       if (progressActive()) drawCharts();
       const sub = $('more-account-sub'); if (sub) sub.textContent = uid ? (profile.email || 'Signed in') : (CLOUD_CONFIGURED ? 'Sign in to back up and sync' : 'Local only');
@@ -3024,7 +3109,267 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       $('timer-display').textContent = t; $('timer-pill-time').textContent = t; $('timer-pill').style.display = remSecs > 0 ? 'flex' : 'none';
     }
 
-    function initUi() { initRings(); initTheme(); $('app-version').textContent = 'v' + APP_VERSION; }
+    function initUi() { initRings(); initTheme(); initCards(); setInterval(fastTick, 30000); $('app-version').textContent = 'v' + APP_VERSION; }
+
+    // ====================================================================
+    // v3.1 — tappable cards, detail screens, insights, fasting, achievements, undo
+    // ====================================================================
+    const defaultFasting = () => ({ active: null, history: [], goalH: 16 });
+    let detailKind = null;
+    const detailOpen = () => $('sheet-detail').classList.contains('open');
+    const dayLetter = ds => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(ds + 'T00:00:00').getDay()];
+    function lastDays(n) { const out = [], end = new Date(dateInput.value + 'T00:00:00'); for (let i = n - 1; i >= 0; i--) { const x = new Date(end); x.setDate(end.getDate() - i); out.push(x.toLocaleDateString('en-CA')); } return out; }
+
+    // ---------------- Toast with an optional action (Undo) ----------------
+    function toast(msg, action) {
+      const t = $('toast'); t.textContent = msg; t.classList.toggle('act', !!action);
+      if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label; b.onclick = () => { t.classList.remove('show'); action.fn(); }; t.appendChild(b); }
+      t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2600);
+    }
+
+    // ---------------- Deleting with undo, and water with an undo log ----------------
+    function deleteItem(type, id) {
+      let removed = null;
+      if (type === 'meal') { removed = meals.find(x => x.id === id); meals = meals.filter(x => x.id !== id); if (removed && uid) enqueue('fs_meals', id, mealRow(removed, true)); }
+      if (type === 'lift') { removed = lifts.find(x => x.id === id); lifts = lifts.filter(x => x.id !== id); if (removed && uid) enqueue('fs_lifts', id, liftRow(removed, true)); }
+      persist(); render();
+      if (removed) toast(type === 'meal' ? 'Food deleted' : 'Set deleted', { label: 'Undo', fn: () => {
+        if (type === 'meal') { meals.push(removed); queueMeal(removed); } else { lifts.push(removed); queueLift(removed); }
+        persist(); render(); toast('Restored');
+      } });
+    }
+    function addWater(ml) { const d = dateInput.value, b = getDayBio(d); b.water = (b.water || 0) + ml; (b.waterLog = b.waterLog || []).push(ml); persist(); syncDayBio(d); render(); }
+    function undoWater() {
+      const d = dateInput.value, b = getDayBio(d), last = (b.waterLog || []).pop();
+      if (!last) return toast('Nothing to undo');
+      b.water = Math.max(0, (b.water || 0) - last); persist(); syncDayBio(d); render();
+    }
+    function addCustomWater() { const v = Number($('detail-water-custom').value); if (!(v > 0 && v <= 5000)) return toast('Enter an amount in ml'); addWater(v); }
+    function setSleep(h) { const d = dateInput.value, b = getDayBio(d); h = Math.max(0, Math.min(16, Number(h) || 0)); b.sleep = h ? String(h) : ''; persist(); syncDayBio(d); render(); }
+    function nudgeSleep(delta) { const b = bios[dateInput.value] || {}; setSleep((Number($('detail-sleep') && $('detail-sleep').value) || Number(b.sleep) || (goals.sleep || 8)) + delta); }
+    function setGoal(key, val) { val = Number(val); if (!(val > 0)) return toast('Enter a number above 0'); goals[key] = val; persist(); syncGoals(); render(); toast('Goal updated'); }
+
+    // ---------------- Tappable cards ----------------
+    function goCard(go) {
+      const map = { diary: () => switchTab('diary'), nutrition: () => switchTab('progress', 'nutrition'), steps: () => openDetail('steps'), water: () => openDetail('water'),
+        sleep: () => openDetail('sleep'), fast: () => openDetail('fast'), train: () => switchTab('train'), body: () => switchTab('progress', 'body'), week: () => switchTab('progress', 'overview') };
+      (map[go] || (() => {}))();
+    }
+    function initCards() {
+      document.addEventListener('click', e => {
+        const card = e.target.closest('[data-go]'); if (!card) return;
+        const inner = e.target.closest('button, a, input, select, label');
+        if (inner && inner !== card && card.contains(inner)) return;               // buttons inside a card keep their own action
+        goCard(card.dataset.go);
+      });
+      document.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go]')) { e.preventDefault(); goCard(e.target.dataset.go); }
+      });
+    }
+
+    // ---------------- Detail sheet ----------------
+    function barsHtml(values, labels, goal, color, fmt) {
+      const max = Math.max((goal || 0) * 1.15, ...values, 1);                      // headroom keeps the dashed goal line visible
+      return `<div class="bars">${values.map((v, i) => `<div class="bar-col ${i === values.length - 1 ? 'cur' : ''}"><div class="bar-val">${v ? fmt(v) : ''}</div><div class="bar-track"><div class="bar-fill" style="height:${Math.round(v / max * 100)}%; background:${color};"></div>${goal ? `<i class="bar-goal" style="bottom:${Math.round(goal / max * 100)}%"></i>` : ''}</div><div class="bar-lbl">${labels[i]}</div></div>`).join('')}</div>`;
+    }
+    const statsHtml = items => `<div class="row-3 stats">${items.map(([v, l]) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>`;
+    const kfmt = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v));
+    function goalSetter(key, value, unit) {
+      return `<div class="card"><div class="card-head"><h3>Daily goal</h3></div><div class="searchbar" style="grid-template-columns:1fr auto;"><input type="number" id="detail-goal" value="${value}" inputmode="decimal" step="any" aria-label="Goal in ${unit}" /><button type="button" class="btn-primary btn-small" onclick="setGoal('${key}', $('detail-goal').value)">Set goal</button></div></div>`;
+    }
+
+    function detailSteps() {
+      const d = dateInput.value, days = lastDays(7), vals = days.map(x => (bios[x] || {}).steps || 0), goal = goals.steps || 8000, b = bios[d] || {}, today = vals[6];
+      const avg = Math.round(vals.reduce((a, c) => a + c, 0) / 7), best = Math.max(...vals), hit = vals.filter(v => v >= goal).length;
+      $('detail-title').textContent = 'Steps';
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${today.toLocaleString()}</div><div class="muted">${Math.round(today / goal * 100)}% of ${goal.toLocaleString()} · ${esc(fmtDateLabel(d))}</div><div class="progress-bg" style="margin-top:10px;"><div class="progress-fill" style="width:${Math.min(100, today / goal * 100)}%; background:var(--steps);"></div></div></div>
+        <div class="card">${barsHtml(vals, days.map(dayLetter), goal, 'var(--steps)', kfmt)}</div>
+        ${statsHtml([[avg.toLocaleString(), 'daily average'], [best.toLocaleString(), 'best day'], [`${hit} of 7`, 'days at goal']])}
+        <div class="card"><div class="card-head"><h3>Add steps</h3><span class="item-meta">${typeof b.stepsHealth === 'number' ? 'Synced: ' + b.stepsHealth.toLocaleString() + ' + manual ' + (Number(b.stepsManual) || 0).toLocaleString() : 'Entered by hand'}</span></div>
+          <div class="row-3"><button type="button" class="btn-ghost" onclick="addSteps(1000)">+1,000</button><button type="button" class="btn-ghost" onclick="addSteps(2500)">+2,500</button>${IS_NATIVE && healthCfg.on ? '<button type="button" class="btn-ghost" onclick="syncHealth(true)">Sync now</button>' : `<button type="button" class="btn-ghost" onclick="closeSheets(); openMore('steps')">Step sync</button>`}</div></div>
+        ${goalSetter('steps', goal, 'steps')}`;
+    }
+    function detailWater() {
+      const d = dateInput.value, days = lastDays(7), vals = days.map(x => (bios[x] || {}).water || 0), goal = goals.water, today = vals[6];
+      const avg = Math.round(vals.reduce((a, c) => a + c, 0) / 7), best = Math.max(...vals), hit = vals.filter(v => v >= goal).length, canUndo = ((bios[d] || {}).waterLog || []).length > 0;
+      $('detail-title').textContent = 'Water';
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${today.toLocaleString()}<small> ml</small></div><div class="muted">${Math.round(today / goal * 100)}% of ${goal.toLocaleString()} ml · ${esc(fmtDateLabel(d))}</div><div class="progress-bg" style="margin-top:10px;"><div class="progress-fill water-bar" style="width:${Math.min(100, today / goal * 100)}%;"></div></div></div>
+        <div class="card">${barsHtml(vals, days.map(dayLetter), goal, 'var(--water)', kfmt)}</div>
+        ${statsHtml([[avg.toLocaleString(), 'daily average'], [best.toLocaleString(), 'best day'], [`${hit} of 7`, 'days at goal']])}
+        <div class="card"><div class="card-head"><h3>Add water</h3>${canUndo ? '<button type="button" class="mini-btn" onclick="undoWater()">Undo last</button>' : ''}</div>
+          <div class="row-3"><button type="button" class="btn-ghost" onclick="addWater(250)">+250</button><button type="button" class="btn-ghost" onclick="addWater(500)">+500</button><button type="button" class="btn-ghost" onclick="addWater(750)">+750</button></div>
+          <div class="searchbar" style="grid-template-columns:1fr auto; margin-top:10px;"><input type="number" id="detail-water-custom" placeholder="Custom ml" inputmode="numeric" min="1" max="5000" /><button type="button" class="btn-primary btn-small" onclick="addCustomWater()">Add</button></div></div>
+        ${goalSetter('water', goal, 'ml')}`;
+    }
+    function detailSleep() {
+      const d = dateInput.value, days = lastDays(7), vals = days.map(x => Number((bios[x] || {}).sleep) || 0), goal = goals.sleep || 8, today = vals[6];
+      const logged = vals.filter(v => v > 0), avg = logged.length ? r1(logged.reduce((a, c) => a + c, 0) / logged.length) : 0, best = Math.max(...vals), hit = vals.filter(v => v >= goal).length;
+      $('detail-title').textContent = 'Sleep';
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${today ? r1(today) : '—'}<small> h</small></div><div class="muted">${today ? Math.round(today / goal * 100) + '% of ' + goal + ' h goal' : 'Not logged'} · ${esc(fmtDateLabel(d))}</div><div class="progress-bg" style="margin-top:10px;"><div class="progress-fill" style="width:${Math.min(100, today / goal * 100)}%; background:var(--sleep);"></div></div></div>
+        <div class="card"><div class="card-head"><h3>Log sleep</h3></div>
+          <div class="searchbar" style="grid-template-columns:auto 1fr auto auto; gap:8px;"><button type="button" class="icon-btn filled" onclick="nudgeSleep(-0.5)" aria-label="Less sleep">−</button><input type="number" id="detail-sleep" value="${today || ''}" placeholder="Hours" inputmode="decimal" step="0.25" min="0" max="16" /><button type="button" class="icon-btn filled" onclick="nudgeSleep(0.5)" aria-label="More sleep">+</button><button type="button" class="btn-primary btn-small" onclick="setSleep($('detail-sleep').value)">Save</button></div></div>
+        <div class="card">${barsHtml(vals, days.map(dayLetter), goal, 'var(--sleep)', v => r1(v))}</div>
+        ${statsHtml([[avg ? avg + ' h' : '—', 'average'], [best ? r1(best) + ' h' : '—', 'best night'], [`${hit} of 7`, 'nights at goal']])}
+        ${goalSetter('sleep', goal, 'hours')}`;
+    }
+    function detailReadiness() {
+      const d = dateInput.value, b = bios[d] || {}, sleepH = Number(b.sleep) || 0, used = sleepH || 7.5, pain = lifts.filter(l => l.date === d).reduce((m, l) => Math.max(m, Number(l.joint || 0)), 0);
+      const score = Math.max(40, Math.min(100, Math.round(70 + (used - 6) * 10 - pain * 5)));
+      $('detail-title').textContent = 'Readiness';
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${score}<small>%</small></div><div class="muted">${score >= 80 ? 'Good to go — a hard session is fine' : score >= 60 ? 'Moderate — train, but listen to your body' : 'Low — favor an easy day or extra rest'}</div></div>
+        <div class="card"><div class="card-head"><h3>How it’s calculated</h3></div><ul>
+          <li><div><div class="item-title">Sleep</div><div class="item-meta">${sleepH ? r1(sleepH) + ' h logged' : 'Not logged — assuming 7.5 h'}</div></div><b>${used >= 6 ? '+' : ''}${Math.round((used - 6) * 10)}</b></li>
+          <li><div><div class="item-title">Joint discomfort today</div><div class="item-meta">Worst reading: ${pain}/10</div></div><b>${pain ? '−' + pain * 5 : '0'}</b></li></ul>
+          <p class="item-meta" style="margin-top:10px;">Starts at 70, then adjusts for sleep and joint pain, kept between 40 and 100. It’s a simple guide, not a medical measure.</p></div>
+        <button type="button" class="btn-primary" onclick="openDetail('sleep')">Log sleep</button>`;
+    }
+    function detailFast() {
+      const a = fasting.active, goalH = fasting.goalH || 16, hist = fasting.history.slice(0, 7), done = fasting.history.filter(f => f.done).length;
+      const avg = fasting.history.length ? fasting.history.reduce((s, f) => s + (f.end - f.start), 0) / fasting.history.length : 0, longest = fasting.history.reduce((m, f) => Math.max(m, f.end - f.start), 0);
+      const elapsed = a ? Date.now() - a.start : 0, pct = a ? Math.min(100, elapsed / (a.goal * 3600000) * 100) : 0;
+      $('detail-title').textContent = 'Fasting';
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${a ? fmtHM(elapsed) : fmtHM(goalH * 3600000)}</div><div class="muted">${a ? `of ${a.goal} h · ends ${new Date(a.start + a.goal * 3600000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `${goalH}-hour fast`}</div><div class="progress-bg" style="margin-top:10px;"><div class="progress-fill" style="width:${pct}%; background:var(--warn);"></div></div></div>
+        ${a ? '<button type="button" class="danger-btn" onclick="endFast()">End fast</button>' : '<button type="button" class="btn-primary" onclick="startFast()">Start fast</button>'}
+        <div class="card"><div class="card-head"><h3>Fasting goal</h3><span class="item-meta">hours</span></div><div class="seg scroll" style="margin-bottom:0;">${[12, 14, 16, 18, 20, 24].map(h => `<button type="button" class="seg-btn ${h === goalH ? 'active' : ''}" onclick="setFastGoal(${h})">${h}</button>`).join('')}</div></div>
+        ${statsHtml([[String(done), 'goals met'], [avg ? fmtHM(avg) : '—', 'average'], [longest ? fmtHM(longest) : '—', 'longest']])}
+        <div class="card"><div class="card-head"><h3>Recent fasts</h3></div>${hist.length ? `<ul>${hist.map(f => `<li><div><div class="item-title">${esc(new Date(f.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</div><div class="item-meta">${fmtHM(f.end - f.start)} of ${f.goal} h</div></div><span class="badge ${f.done ? 'badge-pain-ok' : ''}">${f.done ? 'Goal met' : 'Ended early'}</span></li>`).join('')}</ul>` : '<div class="empty-msg">No fasts yet. Start one above.</div>'}</div>`;
+    }
+    function renderDetail() {
+      const fn = { steps: detailSteps, water: detailWater, sleep: detailSleep, readiness: detailReadiness, fast: detailFast }[detailKind];
+      if (!fn) return;
+      const scroll = $('sheet-detail').querySelector('.sheet-body').scrollTop, hadFocus = document.activeElement && document.activeElement.id;
+      const keep = { goal: $('detail-goal') && $('detail-goal').value, custom: $('detail-water-custom') && $('detail-water-custom').value, sleep: $('detail-sleep') && $('detail-sleep').value };
+      fn();
+      const restore = (id, v) => { const el = $(id); if (el && v != null && v !== '' && hadFocus === id) el.value = v; };
+      restore('detail-goal', keep.goal); restore('detail-water-custom', keep.custom); restore('detail-sleep', keep.sleep);
+      $('sheet-detail').querySelector('.sheet-body').scrollTop = scroll;
+    }
+    function openDetail(kind) { detailKind = kind; renderDetail(); openSheet('sheet-detail'); }
+
+    // ---------------- Intermittent fasting ----------------
+    const fmtHM = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+    function saveFasting() { save('fasting', fasting); queueState('fasting', fasting); }
+    function refreshFastUi() { renderFastTile(); if (detailOpen() && detailKind === 'fast') renderDetail(); renderInsights(dateInput.value); }
+    async function scheduleFastNotification() {
+      const LN = nativePlugin('LocalNotifications'); if (!LN || !fasting.active) return;
+      try {
+        let perm = lnPerm; if (perm !== 'granted') perm = await lnCheckPerm(); if (perm !== 'granted') perm = await lnRequestPerm(); if (perm !== 'granted') return;
+        await LN.schedule({ notifications: [{ id: 998, title: '⏳ Fast complete', body: `You’ve reached ${fasting.active.goal} hours.`, schedule: { at: new Date(fasting.active.start + fasting.active.goal * 3600000), allowWhileIdle: true }, isExactNotification: false }] });
+      } catch (e) { /* notification is a bonus */ }
+    }
+    async function cancelFastNotification() { const LN = nativePlugin('LocalNotifications'); if (!LN) return; try { await LN.cancel({ notifications: [{ id: 998 }] }); } catch (e) { /* ignore */ } }
+    function startFast() { if (fasting.active) return; fasting.active = { start: Date.now(), goal: fasting.goalH || 16 }; saveFasting(); scheduleFastNotification(); refreshFastUi(); toast(`Fast started — goal ${fasting.active.goal} h`); }
+    function endFast() {
+      const a = fasting.active; if (!a) return; const end = Date.now(), done = (end - a.start) >= a.goal * 3600000;
+      fasting.history.unshift({ start: a.start, end, goal: a.goal, done }); fasting.history = fasting.history.slice(0, 60); fasting.active = null;
+      saveFasting(); cancelFastNotification(); refreshFastUi(); toast(done ? 'Fast complete — well done!' : `Fast ended after ${fmtHM(end - a.start)}`);
+    }
+    function setFastGoal(h) { fasting.goalH = h; if (fasting.active) fasting.active.goal = h; saveFasting(); if (fasting.active) scheduleFastNotification(); refreshFastUi(); }
+    function fastTick() {
+      const a = fasting.active; if (!a) return;
+      if (!a.notified && Date.now() - a.start >= a.goal * 3600000) { a.notified = true; saveFasting(); toast(`You reached your ${a.goal}-hour fast!`); }
+      refreshFastUi();
+    }
+    function renderFastTile() {
+      const el = $('fast-body'); if (!el) return; const a = fasting.active;
+      if (a) {
+        const ms = Date.now() - a.start, goalMs = a.goal * 3600000;
+        el.innerHTML = `<div class="tile-big">${fmtHM(ms)}</div><div class="item-meta">of ${a.goal} h · ends ${new Date(a.start + goalMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div><div class="progress-bg" style="margin-top:6px;"><div class="progress-fill" style="width:${Math.round(Math.min(1, ms / goalMs) * 100)}%; background:var(--warn);"></div></div><button class="mini-btn" style="margin-top:6px" onclick="endFast()">End fast</button>`;
+      } else {
+        const last = fasting.history[0];
+        el.innerHTML = `<div class="tile-big" style="font-size:1.15rem;">${last ? fmtHM(last.end - last.start) : 'Not fasting'}</div><div class="item-meta">${last ? (last.done ? 'Last fast · goal met' : 'Last fast') : 'Track intermittent fasting'}</div><button class="mini-btn" style="margin-top:6px" onclick="startFast()">Start ${fasting.goalH || 16} h fast</button>`;
+      }
+    }
+
+    // ---------------- Sleep tile ----------------
+    function renderSleepTile(bio) {
+      const h = Number(bio.sleep) || 0, g = goals.sleep || 8;
+      $('sleep-big').innerHTML = h ? `${r1(h)}<small style="font-size:.9rem; font-weight:600;"> h</small>` : '—';
+      $('sleep-sub').textContent = h ? `${Math.round(h / g * 100)}% of ${g} h goal` : 'Tap to log last night';
+      $('sleep-bar').style.width = Math.min(100, h / g * 100) + '%';
+    }
+
+    // ---------------- Insights ----------------
+    function bestProteinFood() {
+      const c = buildRecents().map(e => e.tpl).concat(presets).filter(m => (Number(m.cals) || 0) >= 60 && (Number(m.pro) || 0) >= 10);
+      c.sort((a, b) => (b.pro / b.cals) - (a.pro / a.cals)); return c[0] || null;
+    }
+    function buildInsights(d) {
+      const out = [], hour = new Date().getHours(), isToday = d === todayStr(), bio = bios[d] || {}, dayMeals = meals.filter(m => m.date === d);
+      const tot = sumNutr(dayMeals), burned = Number(bio.burn) || 0, rem = Math.round(goals.cals - tot.cals + burned), water = bio.water || 0, steps = bio.steps || 0, sGoal = goals.steps || 8000;
+      const add = (tone, icon, text, act, label) => out.push({ tone, icon, text, act, label });
+      if (!dayMeals.length && isToday) add('info', 'book', `Nothing logged yet today. Your budget is ${Number(goals.cals).toLocaleString()} kcal.`, 'food', 'Add food');
+      if (dayMeals.length && rem < 0) add('warn', 'flame', `You’re ${Math.abs(rem).toLocaleString()} kcal over today’s goal. A walk or a lighter next meal evens it out.`);
+      if (isToday && dayMeals.length && hour >= 12 && tot.pro < goals.pro * Math.min(1, (hour - 6) / 14)) {
+        const gap = Math.round(goals.pro - tot.pro), f = bestProteinFood();
+        add('warn', 'dumbbell', `You’re ${gap} g short on protein for today${f ? ` — ${f.name.replace(/\s*\(.*$/, '')} has ${Math.round(f.pro)} g` : ''}.`, 'food', 'Add food');
+      }
+      const expWater = goals.water * Math.max(0, Math.min(1, (hour - 8) / 12));
+      if (isToday && hour >= 10 && water < expWater - 400) add('info', 'drop', `You’re about ${Math.round(expWater - water).toLocaleString()} ml behind on water.`, 'water250', '+250 ml');
+      if (isToday && hour >= 14 && steps < sGoal * Math.max(0, Math.min(1, (hour - 7) / 13)) * 0.6) add('info', 'steps', `Only ${steps.toLocaleString()} steps so far. A 15-minute walk adds roughly 1,500.`);
+      if (fasting.active) {
+        const ms = Date.now() - fasting.active.start, goalMs = fasting.active.goal * 3600000;
+        add(ms >= goalMs ? 'good' : 'info', 'timer', ms >= goalMs ? `You’ve reached your ${fasting.active.goal}-hour fast. End it whenever you’re ready.` : `Fasting: ${fmtHM(goalMs - ms)} to go until your ${fasting.active.goal}-hour goal.`, 'fast', ms >= goalMs ? 'End fast' : 'View');
+      }
+      const recent = lifts.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-15);
+      if (recent.filter(l => Number(l.joint) >= 4).length >= 2) add('warn', 'dumbbell', 'Joint discomfort has shown up in several recent sets. Consider a lighter week.', 'training', 'Review');
+      const sched = weeklySchedule[new Date(d + 'T00:00:00').getDay()];
+      if (isToday && sched && sched.exercises && sched.exercises.length && !lifts.some(l => l.date === d)) add('info', 'dumbbell', `${sched.title}: ${sched.exercises.length} exercises planned today.`, 'train', 'Start');
+      const sl = lastDays(3).map(x => Number((bios[x] || {}).sleep) || 0).filter(v => v > 0);
+      if (sl.length >= 2 && sl.reduce((a, c) => a + c, 0) / sl.length < 6.5) add('warn', 'moon', `You’ve averaged ${r1(sl.reduce((a, c) => a + c, 0) / sl.length)} h of sleep lately. Rest helps recovery and appetite.`, 'sleep', 'Log sleep');
+      const streak = calcStreak(); if (streak >= 3) add('good', 'flame', `${streak}-day logging streak. Keep it going!`);
+      const wts = lastDays(14).filter(x => Number((bios[x] || {}).weight) > 0).map(x => Number(bios[x].weight));
+      if (wts.length >= 2) { const ch = r1(wts[wts.length - 1] - wts[0]); add('good', 'scale', `Weight is ${ch === 0 ? 'steady' : (ch > 0 ? 'up ' : 'down ') + Math.abs(ch) + ' lbs'} over the last two weeks.`); }
+      if (!out.length) add('good', 'check', 'You’re on track today. Nice work.');
+      return out.slice(0, 3);
+    }
+    function renderInsights(d) {
+      const el = $('home-insights'); if (!el) return;
+      el.innerHTML = buildInsights(d).map(i => `<div class="ins ins-${i.tone}"><span class="ins-ic">${ic(i.icon)}</span><span class="ins-tx">${esc(i.text)}</span>${i.act ? `<button type="button" class="mini-btn" onclick="insightAct('${i.act}')">${esc(i.label)}</button>` : ''}</div>`).join('');
+    }
+    function insightAct(a) {
+      ({ food: () => openFoodSheet(), water250: () => addWater(250), train: () => switchTab('train'), training: () => switchTab('progress', 'training'), sleep: () => openDetail('sleep'), fast: () => openDetail('fast') }[a] || (() => {}))();
+    }
+
+    // ---------------- Achievements ----------------
+    function bestStreak() {
+      const ds = [...new Set([...meals.map(m => m.date), ...lifts.map(l => l.date)])].sort(); let best = 0, cur = 0, prev = null;
+      ds.forEach(d => { cur = (prev && Math.round((new Date(d + 'T00:00:00') - new Date(prev + 'T00:00:00')) / 864e5) === 1) ? cur + 1 : 1; best = Math.max(best, cur); prev = d; }); return best;
+    }
+    function prCount() {
+      const by = {}; lifts.forEach(l => { (by[l.name.toLowerCase()] = by[l.name.toLowerCase()] || []).push(l); }); let n = 0;
+      Object.values(by).forEach(a => { a.sort((x, y) => x.date.localeCompare(y.date)); let max = -1; a.forEach(l => { const e = calc1RM(l.weight, l.reps); if (max >= 0 && e > max) n++; max = Math.max(max, e); }); }); return n;
+    }
+    function computeAchievements() {
+      const bioDays = Object.keys(bios).filter(k => bios[k]), sGoal = goals.steps || 8000;
+      const stepDays = bioDays.filter(k => (bios[k].steps || 0) >= sGoal).length, waterDays = bioDays.filter(k => (bios[k].water || 0) >= goals.water).length;
+      const proteinDays = [...new Set(meals.map(m => m.date))].filter(d => sumNutr(meals.filter(m => m.date === d)).pro >= goals.pro * 0.9).length;
+      const liftDays = [...new Set(lifts.map(l => l.date))], weightLogs = bioDays.filter(k => Number(bios[k].weight) > 0).length;
+      const wk = {}; liftDays.forEach(d => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const k = x.toLocaleDateString('en-CA'); wk[k] = (wk[k] || 0) + 1; });
+      const bestWeek = Math.max(0, ...Object.values(wk)), fasts = (fasting.history || []).filter(f => f.done).length, bs = bestStreak(), pr = prCount(), wGoal = goals.workouts || 3;
+      const A = (id, icon, title, desc, progress, target) => ({ id, icon, title, desc, progress: Math.min(progress, target), target, unlocked: progress >= target });
+      return [
+        A('first-meal', '🍽️', 'First bite', 'Log your first food', meals.length, 1), A('first-set', '💪', 'First rep', 'Log your first set', lifts.length, 1),
+        A('streak7', '🔥', 'On fire', '7-day logging streak', bs, 7), A('streak30', '🏅', 'Unstoppable', '30-day logging streak', bs, 30),
+        A('meals100', '📒', 'Diary devotee', 'Log 100 foods', meals.length, 100), A('workouts10', '🏋️', 'Regular', '10 workout days', liftDays.length, 10),
+        A('workouts50', '🦾', 'Iron habit', '50 workout days', liftDays.length, 50), A('pr', '🏆', 'New best', 'Set a personal record', pr, 1),
+        A('week', '📅', 'Perfect week', `${wGoal} workouts in one week`, bestWeek, wGoal), A('steps7', '👟', 'Step master', 'Hit your step goal 7 times', stepDays, 7),
+        A('water5', '💧', 'Hydration hero', 'Hit your water goal 5 times', waterDays, 5), A('protein7', '🥚', 'Protein pro', 'Hit your protein goal 7 days', proteinDays, 7),
+        A('weight7', '⚖️', 'Consistent', 'Log your weight 7 times', weightLogs, 7), A('fast1', '⏳', 'Fast finisher', 'Complete a fast', fasts, 1)
+      ];
+    }
+    let achSeen = null;
+    function renderAchievements() {
+      const grid = $('ach-grid'); if (!grid) return;
+      const list = computeAchievements(), unlocked = list.filter(a => a.unlocked);
+      $('ach-count').textContent = `${unlocked.length} of ${list.length} unlocked`;
+      grid.innerHTML = list.map(a => `<div class="ach ${a.unlocked ? 'on' : ''}"><div class="ach-top"><span class="em">${a.icon}</span>${a.unlocked ? `<span class="ach-check">${ic('check')}</span>` : ''}</div><b>${esc(a.title)}</b><small>${esc(a.desc)}</small><div class="progress-bg"><div class="progress-fill" style="width:${Math.round(a.progress / a.target * 100)}%; background:${a.unlocked ? 'var(--good)' : 'var(--primary)'};"></div></div><small>${a.unlocked ? 'Unlocked' : `${a.progress} / ${a.target}`}</small></div>`).join('');
+      const ids = unlocked.map(a => a.id);
+      if (achSeen === null) { try { achSeen = JSON.parse(localStorage.getItem(sk('achSeen')) || 'null'); } catch (e) { achSeen = null; } }
+      if (achSeen === null) { achSeen = ids; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); return; }       // first run: don't celebrate old history
+      const fresh = unlocked.filter(a => !achSeen.includes(a.id));
+      if (fresh.length) { achSeen = [...new Set([...achSeen, ...ids])]; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); setTimeout(() => toast(`🏆 Achievement unlocked: ${fresh[0].title}`), 700); }
+    }
 
     // ---------------- Boot ----------------
     async function boot() {
