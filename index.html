@@ -329,6 +329,15 @@
     .ach-check { width: 22px; height: 22px; border-radius: 50%; background: var(--good); color: #fff; display: grid; place-items: center; } .ach-check svg { width: 13px; height: 13px; }
     .ach b { font-size: .92rem; } .ach small { color: var(--muted); font-size: .72rem; font-weight: 600; } .ach .progress-bg { margin: 3px 0; height: 5px; }
 
+    /* ============ v3.2: health data screen, stages ============ */
+    .hrow { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 11px 0; border-top: 1px solid var(--border); font-size: inherit; color: var(--text); cursor: pointer; }
+    .hrow input { margin-top: 2px; flex: none; } .hrow b { font-weight: 700; } .hrow small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; line-height: 1.35; }
+    .stagebar { display: flex; height: 16px; border-radius: 99px; overflow: hidden; background: var(--track); gap: 2px; } .stagebar i { display: block; min-width: 3px; }
+    .stage-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
+    .stage-legend .lg { display: inline-flex; align-items: center; gap: 6px; } .stage-legend .lg i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; } .stage-legend b { color: var(--text); }
+
+    .seg.scroll .seg-btn { padding: 8px 9px; font-size: .8rem; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -453,6 +462,7 @@
       <div class="card tile tap" id="tile-workout" data-go="train" role="button" tabindex="0" aria-label="Open workout">
         <div class="tile-head"><span class="dot" style="background:var(--workout)"><svg><use href="#i-dumbbell"/></svg></span>Workout</div>
         <div id="tile-workout-body"></div>
+        <div class="item-meta" id="tile-workout-extra"></div>
       </div>
       <div class="card tile tap" id="tile-body" data-go="body" role="button" tabindex="0" aria-label="Open weight trend">
         <div class="tile-head"><span class="dot" style="background:var(--body)"><svg><use href="#i-scale"/></svg></span>Weight</div>
@@ -528,6 +538,11 @@
       </div>
     </div>
 
+    <div class="card" id="activity-card" style="display:none;">
+      <div class="card-head"><h3>From your devices</h3><span class="item-meta" id="activity-sub"></span></div>
+      <div id="activity-list"></div>
+    </div>
+
     <div class="card">
       <div class="card-head"><h3>Logged sets</h3><span class="muted"><b id="total-volume">0</b> lbs total</span></div>
       <div id="lift-list"></div>
@@ -581,6 +596,7 @@
     <button class="seg-btn" data-sub="nutrition" onclick="setSub('progress','nutrition')">Nutrition</button>
     <button class="seg-btn" data-sub="training" onclick="setSub('progress','training')">Training</button>
     <button class="seg-btn" data-sub="body" onclick="setSub('progress','body')">Body</button>
+    <button class="seg-btn" data-sub="vitals" onclick="setSub('progress','vitals')">Vitals</button>
   </div>
 
   <div class="subpane active" data-subgroup="progress" data-sub="overview">
@@ -611,6 +627,8 @@
     </div>
     <div class="card"><div class="card-head"><h3>Recovery check</h3></div><div id="deload-status" style="font-size:.9rem;">Analyzing weekly sets and joint stress…</div></div>
   </div>
+
+  <div class="subpane" data-subgroup="progress" data-sub="vitals"><div id="vitals-body" class="stack"></div></div>
 
   <div class="subpane" data-subgroup="progress" data-sub="body">
     <div class="card">
@@ -644,7 +662,7 @@
         <button class="list-row" onclick="openMore('account')"><span class="li-ic" style="--c:var(--primary)"><svg class="ic"><use href="#i-user"/></svg></span><span class="li-t"><b>Account &amp; sync</b><small id="more-account-sub">Sign in to back up and sync</small></span><svg><use href="#i-chev-r"/></svg></button>
         <button class="list-row" onclick="openMore('squad')"><span class="li-ic" style="--c:var(--fat)"><svg class="ic"><use href="#i-users"/></svg></span><span class="li-t"><b>Squad</b><small>Train with friends</small></span><svg><use href="#i-chev-r"/></svg></button>
         <button class="list-row" onclick="openMore('goals')"><span class="li-ic" style="--c:var(--good)"><svg class="ic"><use href="#i-target"/></svg></span><span class="li-t"><b>Goals &amp; calculator</b><small>Calories, macros, nutrients</small></span><svg><use href="#i-chev-r"/></svg></button>
-        <button class="list-row" onclick="openMore('steps')"><span class="li-ic" style="--c:var(--steps)"><svg class="ic"><use href="#i-steps"/></svg></span><span class="li-t"><b>Step sync</b><small>Health Connect (Android app)</small></span><svg><use href="#i-chev-r"/></svg></button>
+        <button class="list-row" onclick="openMore('steps')"><span class="li-ic" style="--c:var(--steps)"><svg class="ic"><use href="#i-steps"/></svg></span><span class="li-t"><b>Health data</b><small>Steps, sleep, exercise (Android app)</small></span><svg><use href="#i-chev-r"/></svg></button>
         <button class="list-row" onclick="openMore('reminders')"><span class="li-ic" style="--c:var(--warn)"><svg class="ic"><use href="#i-bell"/></svg></span><span class="li-t"><b>Reminders</b><small>Water, meals, workouts</small></span><svg><use href="#i-chev-r"/></svg></button>
         <button class="list-row" onclick="openMore('data')"><span class="li-ic" style="--c:var(--fiber)"><svg class="ic"><use href="#i-download"/></svg></span><span class="li-t"><b>Data &amp; backup</b><small>Export, import, clear</small></span><svg><use href="#i-chev-r"/></svg></button>
         <button class="list-row" onclick="openMore('appearance')"><span class="li-ic" style="--c:var(--body)"><svg class="ic"><use href="#i-moon"/></svg></span><span class="li-t"><b>Appearance</b><small id="more-theme-sub">Match system</small></span><svg><use href="#i-chev-r"/></svg></button>
@@ -709,7 +727,7 @@
     </form></div>
   </div>
   <div class="subpage" id="more-steps">
-    <div class="subpage-head"><button class="icon-btn" onclick="closeMore()" aria-label="Back"><svg class="ic"><use href="#i-chev-l"/></svg></button><h2>Step sync</h2></div>
+    <div class="subpage-head"><button class="icon-btn" onclick="closeMore()" aria-label="Back"><svg class="ic"><use href="#i-chev-l"/></svg></button><h2>Health data</h2></div>
     <div class="card"><div id="health-sync-body"></div></div>
   </div>
   <div class="subpage" id="more-reminders">
@@ -763,12 +781,14 @@
   <li><strong>Library</strong> has about 90 exercises. <strong>Repeat last</strong> copies your previous workout. <strong>Save / Templates</strong> store and reuse workouts.</li>
   <li>Joint-pain notes feed the recovery check under <em>Progress → Training</em>.</li></ul></div></details>
 
-<details class="help"><summary>Steps &amp; Health Connect (Android app)</summary><div class="help-body"><ol>
-  <li>Make sure your watch or fitness app writes to <strong>Health Connect</strong> (Android 14+ has it built in).</li>
-  <li><em>More → Step sync → Connect Health Connect</em>, then allow <strong>Steps</strong>.</li>
-  <li>Steps refresh when you open FitSync and every 15 minutes while it’s open. Tap <em>Sync now</em> to force it.</li>
-  <li>Steps you add with +1k stay on top of the synced total. If numbers look doubled, pick your tracker under <em>Data source</em>.</li>
-  <li>Active calories are optional and off by default, because your calorie goal already assumes an activity level.</li></ol></div></details>
+<details class="help"><summary>Health data: Samsung Health &amp; more (Android app)</summary><div class="help-body"><ol>
+  <li>Make sure your watch or fitness app writes to <strong>Health Connect</strong> (Android 14+ has it built in). In <strong>Samsung Health → Settings → Health Connect</strong>, switch on each data type you want to share.</li>
+  <li><em>More → Health data → Connect Health Connect</em>, then choose <strong>what to sync</strong>: steps, sleep, exercise sessions, heart rate, weight &amp; body fat, and vitals. FitSync only asks for the permissions you switch on.</li>
+  <li>Data refreshes when you open FitSync and every 15 minutes while it’s open. Samsung Health passes data to Health Connect in batches, so open Samsung Health first, then tap <em>Sync now</em>.</li>
+  <li><strong>Steps lower than Samsung Health?</strong> Tap <em>Check my step sources</em>. It shows what each app recorded today next to Health Connect’s merged total; choose Samsung Health to use its own count.</li>
+  <li>Sleep shows on the Sleep tile with deep, REM and light stages. Exercise sessions appear under <em>Train → From your devices</em>, and heart rate and vitals under <em>Progress → Vitals</em>.</li>
+  <li>Anything you type yourself (sleep hours, weight, burned calories, steps added with +1k) is never overwritten by synced data.</li>
+  <li>FitSync only reads from Health Connect. It never writes to it, and device data isn’t shared with squads.</li></ol></div></details>
 
 <details class="help"><summary>Progress, body &amp; photos</summary><div class="help-body"><ul class="plain">
   <li><strong>Overview:</strong> weekly summary (copy or share it) and your body-fat goal projection.</li>
@@ -797,7 +817,7 @@
   <li><strong>Sign-in link errors:</strong> the site address (and <code>com.fitsync.elite://auth</code> for Android) must be listed under Supabase → Authentication → URL Configuration.</li>
   <li><strong>Food search fails:</strong> you may be offline, or the free USDA test key hit its hourly limit; add your own free key in <code>config.js</code>. Open Food Facts can also be slow, so try again.</li>
   <li><strong>Camera won’t open for scanning:</strong> allow camera access, or type the barcode digits.</li>
-  <li><strong>Steps show 0:</strong> in <em>Step sync → Manage in Health Connect</em>, allow Steps, and check your watch app writes to Health Connect.</li>
+  <li><strong>Steps show 0 or look low:</strong> in <em>Health data → Manage in Health Connect</em>, allow Steps, and check your watch app writes to Health Connect.</li>
   <li><strong>No reminders (Android):</strong> allow notifications, and set Battery to Unrestricted for FitSync Elite.</li>
   <li><strong>Squad shows “Not sharing logs”:</strong> that member turned sharing off for this squad.</li></ul></div></details>
 
@@ -970,8 +990,14 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.1.0';
+    const APP_VERSION = '3.2.0';
     const CHANGELOG = [
+      { v: '3.2.0', d: '2026-12-08', items: [
+        'Health data from Samsung Health and other apps via Health Connect: steps, sleep (with stages), exercise sessions, heart rate, weight and body fat, and vitals',
+        'Check my step sources: compare each app’s step count with Health Connect’s merged total, and use Samsung Health’s own count',
+        'Exercise sessions show under Train, a new Vitals tab shows heart rate and readings, and sleep stages show on the Sleep screen',
+        'Choose exactly which data types to sync; anything you type yourself is never overwritten'
+      ]},
       { v: '3.1.0', d: '2026-12-07', items: [
         'Every Home card is now tappable: Steps, Water, Sleep and Fasting open detail screens with a 7-day chart, quick actions and goal setting',
         'Insights: personalised nudges based on your day (protein, water, calories, sleep, recovery, streaks)',
@@ -1167,11 +1193,13 @@
       reminders = Object.assign(defaultReminders(), load('reminders', {}));
       healthCfg = Object.assign({ on: false, calories: false, origin: '', custom: '', last: 0, msg: '' }, load('health', {}));
       fasting = Object.assign(defaultFasting(), load('fasting', {})); achSeen = null;
+      activities = load('activities', []); vitals = load('vitals', {});
+      healthCfg = Object.assign({ stepsSrc: '', srcCheck: null }, healthCfg); healthCfg.cats = Object.assign({ steps: true, sleep: false, workouts: false, heart: false, body: false, vitals: false }, healthCfg.cats || {});
     }
     function persist() {
       save('meals', meals); save('lifts', lifts); save('bios', bios); save('goals', goals);
       save('schedule', weeklySchedule); save('presets', presets);
-      save('savedMeals', savedMeals); save('workoutTemplates', workoutTemplates); save('fasting', fasting);
+      save('savedMeals', savedMeals); save('workoutTemplates', workoutTemplates); save('fasting', fasting); save('activities', activities);
     }
 
     // One-time import of data from the old single-file v1 app (same browser origin)
@@ -1239,7 +1267,7 @@
       meals.forEach(queueMeal); lifts.forEach(queueLift);
       Object.keys(bios).forEach(d => { if (bios[d]) syncDayBio(d); });
       syncGoals(); syncSchedule(); syncPresets();
-      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders); queueState('fasting', fasting);
+      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders); queueState('fasting', fasting); queueState('activities', activities); queueState('vitals', vitals);
     }
 
     async function processOutbox() {
@@ -1313,6 +1341,8 @@
         else if (r.key === 'workout_templates' && Array.isArray(r.payload)) workoutTemplates = r.payload;
         else if (r.key === 'reminders' && r.payload) reminders = Object.assign(defaultReminders(), r.payload);
         else if (r.key === 'fasting' && r.payload) fasting = Object.assign(defaultFasting(), r.payload);
+        else if (r.key === 'activities' && Array.isArray(r.payload)) activities = r.payload;
+        else if (r.key === 'vitals' && r.payload) vitals = r.payload;
         else if (r.key.startsWith('bio_') && r.payload) bios[r.key.slice(4)] = r.payload;
       }
     }
@@ -1791,7 +1821,7 @@
     $('health-form').addEventListener('submit', e => {
       e.preventDefault();
       const d = dateInput.value, b = getDayBio(d);
-      b.date = d; b.weight = $('bio-weight').value; b.bf = $('bio-bf').value; b.waist = $('bio-waist').value; b.sleep = $('bio-sleep').value;
+      b.date = d; b.weight = $('bio-weight').value; b.bf = $('bio-bf').value; b.waist = $('bio-waist').value; b.sleep = $('bio-sleep').value; b.sleepManual = typeof b.sleepHealth === 'number' && Math.abs(Number(b.sleep) - b.sleepHealth) > 0.05;
       b.chest = $('bio-chest').value; b.hips = $('bio-hips').value; b.arm = $('bio-arm').value; b.thigh = $('bio-thigh').value;
       const burnIn = Number($('bio-burn').value) || 0, stepIn = Number($('bio-steps').value) || 0;
       b.burn = burnIn; b.burnManual = burnIn > 0 && burnIn !== Number(b.burnHealth || 0);        // a value you type beats the synced one
@@ -1945,7 +1975,7 @@
 
     // ---------------- Backup ----------------
     function exportBackup() {
-      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders, fasting }, null, 2), 'application/json', false);
+      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders, fasting, activities, vitals }, null, 2), 'application/json', false);
     }
     function importBackup(ev) {
       const file = ev.target.files[0]; if (!file) return;
@@ -1960,6 +1990,7 @@
           if (Array.isArray(d.savedMeals)) savedMeals = d.savedMeals; if (Array.isArray(d.workoutTemplates)) workoutTemplates = d.workoutTemplates;
           if (d.reminders) reminders = Object.assign(defaultReminders(), d.reminders);
           if (d.fasting) fasting = Object.assign(defaultFasting(), d.fasting);
+          if (Array.isArray(d.activities)) activities = d.activities; if (d.vitals) vitals = d.vitals;
           persist(); save('reminders', reminders); renderAllUi(); if (uid) enqueueAllLocal(); toast('Backup restored');
         } catch (err) { alert('Invalid JSON backup file.'); }
         ev.target.value = '';
@@ -2623,7 +2654,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(endStr + 'T00:00:00'); d.setDate(d.getDate() - i); days.push(d.toLocaleDateString('en-CA')); }
       const set = new Set(days), wm = meals.filter(m => set.has(m.date)), wl = lifts.filter(l => set.has(l.date));
       const mDays = new Set(wm.map(m => m.date)).size, n = mDays || 1, tot = sumNutr(wm);
-      const wDays = new Set(wl.map(l => l.date)).size, sets = wl.reduce((s, l) => s + (+l.sets || 0), 0), vol = Math.round(wl.reduce((s, l) => s + l.sets * l.reps * l.weight, 0));
+      const wDays = new Set([...wl.map(l => l.date), ...activities.filter(a => set.has(a.date)).map(a => a.date)]).size, sets = wl.reduce((s, l) => s + (+l.sets || 0), 0), vol = Math.round(wl.reduce((s, l) => s + l.sets * l.reps * l.weight, 0));
       const start = days[0], prs = [...new Set(wl.map(l => l.name.toLowerCase()))].filter(nm => {
         const prior = lifts.filter(l => l.name.toLowerCase() === nm && l.date < start); if (!prior.length) return false;
         return Math.max(...wl.filter(l => l.name.toLowerCase() === nm).map(l => calc1RM(l.weight, l.reps))) > Math.max(...prior.map(l => calc1RM(l.weight, l.reps)));
@@ -2672,121 +2703,11 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       return _plugCache[name];
     }
 
-    const HEALTH_ORIGINS = [
-      ['', 'All sources (recommended)'], ['com.sec.android.app.shealth', 'Samsung Health'], ['com.google.android.apps.fitness', 'Google Fit'],
-      ['com.fitbit.FitbitMobile', 'Fitbit'], ['com.garmin.android.apps.connectmobile', 'Garmin Connect'], ['custom', 'Other app (package name)…']
-    ];
-    const healthOrigin = () => { const o = healthCfg.origin === 'custom' ? healthCfg.custom : healthCfg.origin; return /^[A-Za-z][\w.]*$/.test(o || '') ? o : ''; };
-    const flatPerms = r => { const p = r && r.permissions; return Array.isArray(p) ? Object.assign({}, ...p) : (p || {}); };
     let healthBusy = false;
-    // The health plugin creates its Health Connect client inside isHealthAvailable(); after an app restart it must be called again
-    // before anything else, or every other call fails with "healthConnectClient has not been initialized".
-    async function healthReady(H) { try { const a = await H.isHealthAvailable(); return !!(a && a.available); } catch (e) { return false; } }
-    function setHealthMsg(m) { healthCfg.msg = m; save('health', healthCfg); }
 
-    async function connectHealth() {
-      const H = nativePlugin('HealthPlugin');
-      if (!H) return toast('Step sync works in the FitSync Android app');
-      try {
-        const av = await H.isHealthAvailable();
-        if (!av || !av.available) {
-          if (confirm('Health Connect isn’t installed or ready on this phone. Open its Play Store page?')) H.showHealthConnectInPlayStore();
-          return;
-        }
-        const got = flatPerms(await H.requestHealthPermissions({ permissions: ['READ_STEPS'] }));
-        if (!got.READ_STEPS) { setHealthMsg('Steps permission wasn’t granted. Open Health Connect → App permissions → FitSync Elite and allow Steps.'); renderHealthPanel(); return; }
-        healthCfg.on = true; save('health', healthCfg);
-        await syncHealth(true);
-      } catch (e) { setHealthMsg('Couldn’t connect: ' + (e.message || e)); }
-      renderHealthPanel();
-    }
-    function disconnectHealth() { healthCfg.on = false; setHealthMsg('Step sync is off. Existing step counts were kept.'); renderHealthPanel(); toast('Step sync turned off'); }
-    async function setHealthCalories(on) {
-      const H = nativePlugin('HealthPlugin'); if (!H) return;
-      if (on) {
-        try {
-          if (!(await healthReady(H))) { toast('Health Connect isn’t available right now'); renderHealthPanel(); return; }
-          const got = flatPerms(await H.requestHealthPermissions({ permissions: ['READ_ACTIVE_CALORIES'] }));
-          if (!got.READ_ACTIVE_CALORIES) { toast('Active-calories permission wasn’t granted'); renderHealthPanel(); return; }
-        } catch (e) { toast('Couldn’t request permission'); renderHealthPanel(); return; }
-      }
-      healthCfg.calories = !!on; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on) syncHealth(true);
-    }
-    function setHealthOrigin(v) { healthCfg.origin = v; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on && (v !== 'custom' || healthOrigin())) syncHealth(true); }
-    function setHealthCustom(v) { healthCfg.custom = v.trim().slice(0, 80); save('health', healthCfg); if (healthCfg.on && healthOrigin()) syncHealth(true); }
-    function openHealthApp() { const H = nativePlugin('HealthPlugin'); if (H) H.openHealthConnectSettings(); }
 
-    async function syncHealth(manual) {
-      const H = nativePlugin('HealthPlugin');
-      if (!H || !healthCfg.on || healthBusy) return;
-      healthBusy = true;
-      try {
-        if (!(await healthReady(H))) { setHealthMsg('Health Connect isn’t available on this phone right now. Open the Health Connect app once, then tap Sync now.'); return; }
-        const want = ['READ_STEPS'].concat(healthCfg.calories ? ['READ_ACTIVE_CALORIES'] : []);
-        const have = flatPerms(await H.checkHealthPermissions({ permissions: want }));
-        if (!have.READ_STEPS) { setHealthMsg('Steps permission was removed. Tap Connect to allow it again.'); return; }
-        const days = (manual || !healthCfg.last) ? 14 : 3;                       // wider window on first/manual sync; short one for background refreshes
-        const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
-        const q = { startDate: start.toISOString(), endDate: new Date().toISOString(), bucket: 'day' };
-        const origin = healthOrigin(); if (origin) q.dataOrigins = [origin];
-        const stepsRes = await H.queryAggregated(Object.assign({ dataType: 'steps' }, q));
-        const calRes = (healthCfg.calories && have.READ_ACTIVE_CALORIES) ? await H.queryAggregated(Object.assign({ dataType: 'active-calories' }, q)) : null;
 
-        const dayOf = s => { const d = String((s && s.startDate) || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
-        const touched = new Set(), todayKey = todayStr(); let todaySteps = null, dayCount = 0;
-        ((stepsRes && stepsRes.aggregatedData) || []).forEach(s => {
-          const d = dayOf(s); if (!d) return;
-          const v = Math.min(200000, Math.max(0, Math.round(Number(s.value) || 0)));
-          if (!bios[d] && v === 0) return;
-          const b = getDayBio(d); dayCount++;
-          if (b.stepsHealth !== v) { b.stepsHealth = v; touched.add(d); }
-          const total = v + (Number(b.stepsManual) || 0);                         // watch/phone total + anything you added by hand
-          if (b.steps !== total) { b.steps = total; touched.add(d); }
-          if (d === todayKey) todaySteps = v;
-        });
-        if (calRes) (calRes.aggregatedData || []).forEach(s => {
-          const d = dayOf(s); if (!d) return;
-          const v = Math.min(20000, Math.max(0, Math.round(Number(s.value) || 0)));
-          if (!bios[d] && v === 0) return;
-          const b = getDayBio(d);
-          if (b.burnHealth !== v) { b.burnHealth = v; touched.add(d); }
-          if (!b.burnManual && b.burn !== v) { b.burn = v; touched.add(d); }       // your own typed value always wins
-        });
-        if (touched.size) { persist(); touched.forEach(syncDayBio); render(); }
-        healthCfg.last = Date.now();
-        healthCfg.msg = `Synced ${dayCount} day${dayCount === 1 ? '' : 's'}` + (todaySteps != null ? ` • today ${todaySteps.toLocaleString()} steps` : '') + (origin ? '' : ' • all sources');
-        save('health', healthCfg);
-      } catch (e) { setHealthMsg('Sync failed: ' + (e.message || e)); }
-      finally { healthBusy = false; renderHealthPanel(); }
-    }
 
-    function startHealthAutoSync() {
-      if (!IS_NATIVE) return;
-      const tick = () => { if (healthCfg.on && document.visibilityState === 'visible') syncHealth(false); };
-      setInterval(tick, 15 * 60 * 1000);                                           // while the app is open
-      document.addEventListener('visibilitychange', tick);                         // and every time you come back to it
-    }
-
-    function renderHealthPanel() {
-      const el = $('health-sync-body'); if (!el) return;
-      if (!IS_NATIVE) {
-        el.innerHTML = `<div class="item-meta" style="line-height:1.5;">Automatic step sync is available in the <strong>FitSync Android app</strong>. It reads your daily steps from Android’s <em>Health Connect</em>, which Samsung Health, Google Fit, Fitbit, Garmin and most watches write to. In this web version, add steps with the +1k buttons or the Body tab.</div>`;
-        return;
-      }
-      const last = healthCfg.last ? new Date(healthCfg.last).toLocaleString() : 'never';
-      const originOpts = HEALTH_ORIGINS.map(([v, l]) => `<option value="${esc(v)}" ${healthCfg.origin === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
-      el.innerHTML = `<div class="item-meta" style="margin-bottom:8px;">${healthCfg.on ? '✅ <strong style="color:var(--good);">Connected</strong>' : '⚪ Not connected'} • last sync: ${esc(last)}${healthCfg.msg ? `<br/>${esc(healthCfg.msg)}` : ''}</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          ${healthCfg.on ? '<button type="button" class="sec-btn" style="width:auto;" onclick="syncHealth(true)">🔄 Sync now</button><button type="button" class="mini-btn" onclick="disconnectHealth()">Turn off</button>' : '<button type="button" class="add-btn" style="width:auto;" onclick="connectHealth()">Connect Health Connect</button>'}
-          <button type="button" class="mini-btn" onclick="openHealthApp()">Manage in Health Connect</button></div>
-        <label>Data source</label>
-        <select onchange="setHealthOrigin(this.value)">${originOpts}</select>
-        ${healthCfg.origin === 'custom' ? `<input type="text" style="margin-top:6px;" placeholder="e.g., com.example.fitnessapp" value="${esc(healthCfg.custom)}" onchange="setHealthCustom(this.value)" />` : ''}
-        <label style="display:flex; align-items:flex-start; gap:6px; color:var(--text); margin-top:10px; cursor:pointer;">
-          <input type="checkbox" style="width:auto; margin-top:2px;" ${healthCfg.calories ? 'checked' : ''} onchange="setHealthCalories(this.checked)" />
-          <span>Also import active calories into “Burned”<br/><span class="item-meta" style="font-weight:400;">Off by default: the calorie goal from the calculator already assumes your activity level, so adding burned calories on top can double-count.</span></span></label>
-        <div class="item-meta" style="margin-top:8px;">Steps refresh whenever you open FitSync and every 15 minutes while it’s open. Leave the source on <em>All sources</em> unless you see doubled numbers; Health Connect already merges overlapping devices.</div>`;
-    }
 
     // ---------------- Sign-in return path for the Android app ----------------
     function handleAuthDeepLink(url) {
@@ -3096,7 +3017,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
 
       renderBioTrend(); initGoalInputs(); populateLiftChartDropdown(); renderWeeklyMuscleTable(); renderWeeklyMacroTable(); updateSyncBadge();
       if (quickMode !== 'saved') renderQuick();
-      renderSleepTile(bio); renderFastTile(); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
+      renderSleepTile(bio); renderFastTile(); renderActivities(d); renderVitalsPane(d); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
       planNativeRemindersSoon();
       if (progressActive()) drawCharts();
       const sub = $('more-account-sub'); if (sub) sub.textContent = uid ? (profile.email || 'Signed in') : (CLOUD_CONFIGURED ? 'Sign in to back up and sync' : 'Local only');
@@ -3145,7 +3066,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       b.water = Math.max(0, (b.water || 0) - last); persist(); syncDayBio(d); render();
     }
     function addCustomWater() { const v = Number($('detail-water-custom').value); if (!(v > 0 && v <= 5000)) return toast('Enter an amount in ml'); addWater(v); }
-    function setSleep(h) { const d = dateInput.value, b = getDayBio(d); h = Math.max(0, Math.min(16, Number(h) || 0)); b.sleep = h ? String(h) : ''; persist(); syncDayBio(d); render(); }
+    function setSleep(h) { const d = dateInput.value, b = getDayBio(d); h = Math.max(0, Math.min(16, Number(h) || 0)); b.sleep = h ? String(h) : ''; if (typeof b.sleepHealth === 'number') b.sleepManual = Math.abs(h - b.sleepHealth) > 0.05; persist(); syncDayBio(d); render(); }
     function nudgeSleep(delta) { const b = bios[dateInput.value] || {}; setSleep((Number($('detail-sleep') && $('detail-sleep').value) || Number(b.sleep) || (goals.sleep || 8)) + delta); }
     function setGoal(key, val) { val = Number(val); if (!(val > 0)) return toast('Enter a number above 0'); goals[key] = val; persist(); syncGoals(); render(); toast('Goal updated'); }
 
@@ -3168,9 +3089,9 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     }
 
     // ---------------- Detail sheet ----------------
-    function barsHtml(values, labels, goal, color, fmt) {
-      const max = Math.max((goal || 0) * 1.15, ...values, 1);                      // headroom keeps the dashed goal line visible
-      return `<div class="bars">${values.map((v, i) => `<div class="bar-col ${i === values.length - 1 ? 'cur' : ''}"><div class="bar-val">${v ? fmt(v) : ''}</div><div class="bar-track"><div class="bar-fill" style="height:${Math.round(v / max * 100)}%; background:${color};"></div>${goal ? `<i class="bar-goal" style="bottom:${Math.round(goal / max * 100)}%"></i>` : ''}</div><div class="bar-lbl">${labels[i]}</div></div>`).join('')}</div>`;
+    function barsHtml(values, labels, goal, color, fmt, base = 0) {
+      const max = Math.max((goal || 0) * 1.15, ...values, 1), span = Math.max(1, max - base), hgt = v => v > 0 ? Math.max(6, Math.round((v - base) / span * 100)) : 0;                      // headroom keeps the dashed goal line visible
+      return `<div class="bars">${values.map((v, i) => `<div class="bar-col ${i === values.length - 1 ? 'cur' : ''}"><div class="bar-val">${v ? fmt(v) : ''}</div><div class="bar-track"><div class="bar-fill" style="height:${hgt(v)}%; background:${color};"></div>${goal ? `<i class="bar-goal" style="bottom:${Math.round((goal - base) / span * 100)}%"></i>` : ''}</div><div class="bar-lbl">${labels[i]}</div></div>`).join('')}</div>`;
     }
     const statsHtml = items => `<div class="row-3 stats">${items.map(([v, l]) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>`;
     const kfmt = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v));
@@ -3206,6 +3127,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const logged = vals.filter(v => v > 0), avg = logged.length ? r1(logged.reduce((a, c) => a + c, 0) / logged.length) : 0, best = Math.max(...vals), hit = vals.filter(v => v >= goal).length;
       $('detail-title').textContent = 'Sleep';
       $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${today ? r1(today) : '—'}<small> h</small></div><div class="muted">${today ? Math.round(today / goal * 100) + '% of ' + goal + ' h goal' : 'Not logged'} · ${esc(fmtDateLabel(d))}</div><div class="progress-bg" style="margin-top:10px;"><div class="progress-fill" style="width:${Math.min(100, today / goal * 100)}%; background:var(--sleep);"></div></div></div>
+        ${sleepStagesHtml(bios[d])}
         <div class="card"><div class="card-head"><h3>Log sleep</h3></div>
           <div class="searchbar" style="grid-template-columns:auto 1fr auto auto; gap:8px;"><button type="button" class="icon-btn filled" onclick="nudgeSleep(-0.5)" aria-label="Less sleep">−</button><input type="number" id="detail-sleep" value="${today || ''}" placeholder="Hours" inputmode="decimal" step="0.25" min="0" max="16" /><button type="button" class="icon-btn filled" onclick="nudgeSleep(0.5)" aria-label="More sleep">+</button><button type="button" class="btn-primary btn-small" onclick="setSleep($('detail-sleep').value)">Save</button></div></div>
         <div class="card">${barsHtml(vals, days.map(dayLetter), goal, 'var(--sleep)', v => r1(v))}</div>
@@ -3285,7 +3207,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function renderSleepTile(bio) {
       const h = Number(bio.sleep) || 0, g = goals.sleep || 8;
       $('sleep-big').innerHTML = h ? `${r1(h)}<small style="font-size:.9rem; font-weight:600;"> h</small>` : '—';
-      $('sleep-sub').textContent = h ? `${Math.round(h / g * 100)}% of ${g} h goal` : 'Tap to log last night';
+      $('sleep-sub').textContent = h ? `${Math.round(h / g * 100)}% of ${g} h goal${typeof bio.sleepHealth === 'number' && !bio.sleepManual ? ' · synced' : ''}` : 'Tap to log last night';
       $('sleep-bar').style.width = Math.min(100, h / g * 100) + '%';
     }
 
@@ -3369,6 +3291,289 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       if (achSeen === null) { achSeen = ids; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); return; }       // first run: don't celebrate old history
       const fresh = unlocked.filter(a => !achSeen.includes(a.id));
       if (fresh.length) { achSeen = [...new Set([...achSeen, ...ids])]; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); setTimeout(() => toast(`🏆 Achievement unlocked: ${fresh[0].title}`), 700); }
+    }
+
+    // ====================================================================
+    // v3.2 — Samsung Health & other apps through Health Connect (Capgo plugin "Health")
+    // steps · sleep · exercise sessions · heart rate · weight/body fat · vitals
+    // ====================================================================
+    let activities = [], vitals = {}, healthAgain = false;
+    const HEALTH_CATS = {
+      steps:    { label: 'Steps', desc: 'Your daily step count', types: ['steps'] },
+      sleep:    { label: 'Sleep', desc: 'Nightly sleep with deep, REM and light stages', types: ['sleep'] },
+      workouts: { label: 'Exercise sessions', desc: 'Runs, walks, rides and gym sessions from your watch or phone', types: ['workouts', 'distance', 'calories'] },
+      heart:    { label: 'Heart rate', desc: 'Resting and average heart rate', types: ['heartRate', 'restingHeartRate'] },
+      body:     { label: 'Weight & body fat', desc: 'From smart scales and watches', types: ['weight', 'bodyFat'] },
+      vitals:   { label: 'Vitals', desc: 'Blood oxygen, HRV, breathing, blood pressure, temperature, VO₂ max', types: ['oxygenSaturation', 'heartRateVariability', 'respiratoryRate', 'bloodPressure', 'bodyTemperature', 'vo2Max', 'bloodGlucose'] }
+    };
+    const SRC_NAMES = { 'com.sec.android.app.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit', 'com.fitbit.FitbitMobile': 'Fitbit',
+      'com.garmin.android.apps.connectmobile': 'Garmin Connect', 'com.google.android.apps.healthdata': 'Health Connect', 'com.ouraring.oura': 'Oura', 'com.withings.wiscale2': 'Withings', 'com.huami.watch.hmwatch': 'Zepp' };
+    const srcLabel = s => (s && SRC_NAMES[s.sourceId]) || (s && s.sourceName) || (s && s.sourceId) || 'Unknown app';
+    const localDay = iso => new Date(iso).toLocaleDateString('en-CA');
+    const HP = () => nativePlugin('Health');
+    const enabledCats = () => Object.keys(HEALTH_CATS).filter(k => healthCfg.cats[k]);
+    const typesFor = cats => [...new Set(cats.flatMap(c => HEALTH_CATS[c].types).concat(healthCfg.calories ? ['calories'] : []))];
+    const prettyType = t => { const s = String(t || 'workout').replace(/([A-Z])/g, ' $1').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+    function setHealthMsg(m) { healthCfg.msg = m; save('health', healthCfg); }
+    async function healthReady(H) { try { const a = await H.isAvailable(); return !!(a && a.available); } catch (e) { return false; } }
+    async function healthAuth(H, types, ask) {
+      const st = await (ask ? H.requestAuthorization({ read: types }) : H.checkAuthorization({ read: types }));
+      return new Set((st && st.readAuthorized) || []);
+    }
+    const catGranted = (cat, got) => { const t = HEALTH_CATS[cat].types; return ['heart', 'body', 'vitals'].includes(cat) ? t.some(x => got.has(x)) : got.has(t[0]); };
+    function openHealthConnectInStore() {
+      const url = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata', B = nativePlugin('Browser');
+      if (B) B.open({ url }); else window.open(url, '_system');
+    }
+
+    // ---------------- Connect / settings ----------------
+    async function connectHealth() {
+      const H = HP(); if (!H) return toast('Health data sync works in the FitSync Android app');
+      try {
+        if (!(await healthReady(H))) { if (confirm('Health Connect isn’t installed or ready on this phone. Open its Play Store page?')) openHealthConnectInStore(); return; }
+        const got = await healthAuth(H, typesFor(enabledCats().length ? enabledCats() : ['steps']), true);
+        if (!got.has('steps') && !enabledCats().some(c => catGranted(c, got))) { setHealthMsg('Permission wasn’t granted. Open Health Connect → App permissions → FitSync Elite and allow what you’d like to sync.'); renderHealthPanel(); return; }
+        healthCfg.on = true; save('health', healthCfg); await syncHealth(true);
+      } catch (e) { setHealthMsg('Couldn’t connect: ' + (e.message || e)); }
+      renderHealthPanel();
+    }
+    function disconnectHealth() { healthCfg.on = false; setHealthMsg('Health sync is off. Everything already imported was kept.'); renderHealthPanel(); toast('Health sync turned off'); }
+    async function setHealthCat(cat, on) {
+      const H = HP(); if (!H || !HEALTH_CATS[cat]) return;
+      if (on) {
+        try {
+          if (!(await healthReady(H))) { toast('Health Connect isn’t available right now'); renderHealthPanel(); return; }
+          const got = await healthAuth(H, typesFor([cat]), true);
+          if (!catGranted(cat, got)) { toast(`${HEALTH_CATS[cat].label}: permission wasn’t granted`); renderHealthPanel(); return; }
+        } catch (e) { toast('Couldn’t request permission'); renderHealthPanel(); return; }
+      }
+      healthCfg.cats[cat] = !!on; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on && on) syncHealth(true);
+    }
+    async function setHealthCalories(on) {
+      const H = HP(); if (!H) return;
+      if (on) {
+        try { const got = await healthAuth(H, ['calories'], true); if (!got.has('calories')) { toast('Active-calories permission wasn’t granted'); renderHealthPanel(); return; } }
+        catch (e) { toast('Couldn’t request permission'); renderHealthPanel(); return; }
+      }
+      healthCfg.calories = !!on; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on) syncHealth(true);
+    }
+    function openHealthApp() { const H = HP(); if (H) H.openHealthConnectSettings(); }
+    function setStepsSource(id) { healthCfg.stepsSrc = id || ''; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on) syncHealth(true); }
+
+    // Compare what each app recorded today against Health Connect's merged total (why a number might differ from Samsung Health)
+    async function checkStepSources() {
+      const H = HP(); if (!H) return;
+      try {
+        if (!(await healthReady(H))) return toast('Health Connect isn’t available right now');
+        if (!(await healthAuth(H, ['steps'], false)).has('steps')) { toast('Allow Steps first'); return; }
+        const a = new Date(); a.setHours(0, 0, 0, 0); const now = new Date();
+        const raw = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: now.toISOString(), limit: 20000 });
+        const by = {}; ((raw && raw.samples) || []).forEach(s => { const k = s.sourceId || s.sourceName || 'unknown'; (by[k] = by[k] || { id: s.sourceId || '', name: srcLabel(s), total: 0 }).total += Number(s.value) || 0; });
+        const agg = await H.queryAggregated({ dataType: 'steps', startDate: a.toISOString(), endDate: now.toISOString(), bucket: 'day', aggregation: 'sum' });
+        const merged = Math.round(((agg && agg.samples) || []).reduce((t, s) => t + (Number(s.value) || 0), 0));
+        healthCfg.srcCheck = { at: Date.now(), merged, list: Object.values(by).map(x => ({ ...x, total: Math.round(x.total) })).sort((p, q) => q.total - p.total) };
+        save('health', healthCfg); renderHealthPanel();
+      } catch (e) { toast('Couldn’t check sources: ' + (e.message || e)); }
+    }
+
+    // ---------------- Fetchers (one per category; a failure in one never blocks the others) ----------------
+    async function fetchSteps(H, win, touch, report) {
+      const src = healthCfg.stepsSrc; const byDay = {};
+      if (!src) {
+        const r = await H.queryAggregated({ dataType: 'steps', startDate: win.startDate, endDate: win.endDate, bucket: 'day', aggregation: 'sum' });
+        ((r && r.samples) || []).forEach(s => { const k = localDay(s.startDate); byDay[k] = (byDay[k] || 0) + (Number(s.value) || 0); });
+      } else {
+        for (const d of win.days) {                                       // one app's own total, summed day by day
+          const a = new Date(d + 'T00:00:00'), b = new Date(a); b.setDate(b.getDate() + 1); const end = b > new Date() ? new Date() : b;
+          const r = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: end.toISOString(), limit: 20000 });
+          byDay[d] = ((r && r.samples) || []).filter(s => s.sourceId === src).reduce((t, s) => t + (Number(s.value) || 0), 0);
+        }
+      }
+      Object.keys(byDay).forEach(d => {
+        const v = Math.min(200000, Math.max(0, Math.round(byDay[d]))); if (!bios[d] && v === 0) return;
+        const b = getDayBio(d); report.days++;
+        if (b.stepsHealth !== v) { b.stepsHealth = v; touch(d); }
+        const total = v + (Number(b.stepsManual) || 0);                    // device total + anything you added by hand
+        if (b.steps !== total) { b.steps = total; touch(d); }
+        if (d === todayStr()) report.todaySteps = v;
+      });
+    }
+    async function fetchCalories(H, win, touch) {
+      const r = await H.queryAggregated({ dataType: 'calories', startDate: win.startDate, endDate: win.endDate, bucket: 'day', aggregation: 'sum' });
+      ((r && r.samples) || []).forEach(s => {
+        const d = localDay(s.startDate), v = Math.min(20000, Math.max(0, Math.round(Number(s.value) || 0))); if (!bios[d] && v === 0) return;
+        const b = getDayBio(d); if (b.burnHealth !== v) { b.burnHealth = v; touch(d); }
+        if (!b.burnManual && b.burn !== v) { b.burn = v; touch(d); }       // your own typed value always wins
+      });
+    }
+    async function fetchSleep(H, win, touch, report) {
+      const s0 = new Date(win.startDate); s0.setHours(s0.getHours() - 12);                         // a night that began the evening before the window
+      const r = await H.readSamples({ dataType: 'sleep', startDate: s0.toISOString(), endDate: win.endDate, limit: 500, ascending: true });
+      const sess = ((r && r.samples) || []).map(x => {
+        const st = { deep: 0, rem: 0, light: 0, awake: 0, asleep: 0 };
+        (x.stages || []).forEach(g => { const k = g.stage === 'inBed' ? 'awake' : g.stage; if (k in st) st[k] += Number(g.durationMinutes) || 0; });
+        const staged = (x.stages || []).length > 0, asleep = staged ? st.deep + st.rem + st.light + st.asleep : Number(x.value) || 0;
+        return { start: new Date(x.startDate).getTime(), end: new Date(x.endDate).getTime(), day: localDay(x.endDate), asleep, st, staged, src: srcLabel(x) };
+      }).filter(s => s.asleep >= 20);
+      const kept = []; sess.slice().sort((a, b) => b.asleep - a.asleep).forEach(s => { if (!kept.some(k => s.start < k.end && s.end > k.start)) kept.push(s); });   // overlapping copies from two apps: keep the fuller one
+      const byDay = {}; kept.forEach(s => { const o = (byDay[s.day] = byDay[s.day] || { min: 0, deep: 0, rem: 0, light: 0, awake: 0, staged: false, src: s.src }); o.min += s.asleep; o.deep += s.st.deep; o.rem += s.st.rem; o.light += s.st.light; o.awake += s.st.awake; o.staged = o.staged || s.staged; });
+      Object.keys(byDay).forEach(d => {
+        if (d < win.days[0] || d > todayStr()) return;
+        const o = byDay[d], b = getDayBio(d), hrs = r1(o.min / 60); report.sleep = hrs;
+        if (b.sleepHealth !== hrs) { b.sleepHealth = hrs; touch(d); }
+        b.sleepStages = o.staged ? { deep: Math.round(o.deep), rem: Math.round(o.rem), light: Math.round(o.light), awake: Math.round(o.awake) } : null; b.sleepSrc = o.src;
+        if (!b.sleepManual && String(b.sleep) !== String(hrs)) { b.sleep = String(hrs); touch(d); }          // hours you typed yourself are never overwritten
+      });
+    }
+    async function fetchWorkouts(H, win, report) {
+      const r = await H.queryWorkouts({ startDate: win.startDate, endDate: win.endDate });
+      const list = ((r && r.workouts) || []).map(w => ({ id: `${w.sourceId || w.sourceName || 'x'}|${w.startDate}`, date: localDay(w.startDate), type: String(w.workoutType || 'other'), start: w.startDate, end: w.endDate,
+        min: Math.round((Number(w.duration) || 0) / 60), kcal: Math.round(Number(w.totalEnergyBurned) || 0), dist: Math.round(Number(w.totalDistance) || 0), src: srcLabel(w) })).filter(a => a.min >= 1);
+      const kept = []; list.slice().sort((a, b) => b.min - a.min).forEach(a => {                          // the same session saved by two apps appears once
+        const s = new Date(a.start).getTime(), e = new Date(a.end).getTime();
+        if (!kept.some(k => { const ks = new Date(k.start).getTime(), ke = new Date(k.end).getTime(), ov = Math.min(e, ke) - Math.max(s, ks); return ov > 0.6 * Math.min(e - s, ke - ks); })) kept.push(a);
+      });
+      const first = win.days[0]; activities = activities.filter(a => a.date < first).concat(kept).sort((a, b) => String(b.start).localeCompare(String(a.start))).slice(0, 400);
+      queueState('activities', activities); report.activities = kept.filter(a => a.date === todayStr()).length;
+    }
+    async function fetchHeart(H, win, touch) {
+      try {
+        const rr = await H.readSamples({ dataType: 'restingHeartRate', startDate: win.startDate, endDate: win.endDate, limit: 500, ascending: true });
+        ((rr && rr.samples) || []).forEach(s => { const d = localDay(s.endDate || s.startDate), v = Math.round(Number(s.value) || 0); if (v > 0) { const b = getDayBio(d); if (b.restHr !== v) { b.restHr = v; touch(d); } } });
+      } catch (e) { /* resting rate is optional */ }
+      const ag = await H.queryAggregated({ dataType: 'heartRate', startDate: win.startDate, endDate: win.endDate, bucket: 'day', aggregation: ['average', 'min', 'max'] });
+      ((ag && ag.samples) || []).forEach(s => {
+        const d = localDay(s.startDate), v = s.values || {}, avg = Math.round(Number(v.average != null ? v.average : s.value) || 0); if (!avg) return;
+        const b = getDayBio(d), mn = Math.round(Number(v.min) || 0), mx = Math.round(Number(v.max) || 0);
+        if (b.avgHr !== avg || b.hrMin !== mn || b.hrMax !== mx) { b.avgHr = avg; b.hrMin = mn; b.hrMax = mx; touch(d); }
+      });
+    }
+    async function fetchBody(H, win, touch) {
+      const last = async type => { const r = await H.readSamples({ dataType: type, startDate: win.startDate, endDate: win.endDate, limit: 200, ascending: true }); const o = {}; ((r && r.samples) || []).forEach(s => { o[localDay(s.endDate || s.startDate)] = Number(s.value); }); return o; };
+      try {
+        const w = await last('weight');
+        Object.keys(w).forEach(d => { const lbs = r1(w[d] * 2.20462); if (!(lbs > 0)) return; const b = getDayBio(d);
+          if (!b.weight || Number(b.weight) === b.weightHealth) { if (String(b.weight) !== String(lbs)) { b.weight = String(lbs); touch(d); } }      // manual entries are kept
+          if (b.weightHealth !== lbs) { b.weightHealth = lbs; touch(d); } });
+      } catch (e) { /* weight not shared */ }
+      try {
+        const f = await last('bodyFat');
+        Object.keys(f).forEach(d => { const v = r1(f[d]); if (!(v > 0)) return; const b = getDayBio(d);
+          if (!b.bf || Number(b.bf) === b.bfHealth) { if (String(b.bf) !== String(v)) { b.bf = String(v); touch(d); } }
+          if (b.bfHealth !== v) { b.bfHealth = v; touch(d); } });
+      } catch (e) { /* body fat not shared */ }
+    }
+    async function fetchVitals(H, win) {
+      const from = new Date(); from.setDate(from.getDate() - 7);
+      const map = { oxygenSaturation: 'spo2', heartRateVariability: 'hrv', respiratoryRate: 'resp', bloodPressure: 'bp', bodyTemperature: 'temp', vo2Max: 'vo2', bloodGlucose: 'glucose' };
+      for (const type of Object.keys(map)) {
+        try {
+          const r = await H.readSamples({ dataType: type, startDate: from.toISOString(), endDate: win.endDate, limit: 20 });
+          const s = ((r && r.samples) || []).slice().sort((a, b) => String(b.endDate || b.startDate).localeCompare(String(a.endDate || a.startDate)))[0];
+          if (s) vitals[map[type]] = { v: Number(s.value) || 0, unit: s.unit || '', sys: s.systolic, dia: s.diastolic, t: s.endDate || s.startDate, src: srcLabel(s) };
+        } catch (e) { /* this vital isn't shared or has no data */ }
+      }
+      save('vitals', vitals); queueState('vitals', vitals);
+    }
+
+    // ---------------- The sync ----------------
+    async function syncHealth(manual) {
+      const H = HP();
+      if (!H || !healthCfg.on) return;
+      if (healthBusy) { healthAgain = true; return; }                        // a sync is running: do one more right after, so nothing you switch on is skipped
+      healthBusy = true; const notes = [], need = [], touched = new Set(), report = { days: 0, todaySteps: null, sleep: null, activities: 0 }, touch = d => touched.add(d);
+      try {
+        if (!(await healthReady(H))) { setHealthMsg('Health Connect isn’t available on this phone right now. Open the Health Connect app once, then tap Sync now.'); return; }
+        const cats = enabledCats(), granted = await healthAuth(H, typesFor(cats), false);
+        const nDays = (manual || !healthCfg.last) ? 14 : 4;
+        const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (nDays - 1));
+        const days = []; for (let i = 0; i < nDays; i++) { const x = new Date(start); x.setDate(start.getDate() + i); days.push(x.toLocaleDateString('en-CA')); }
+        const win = { startDate: start.toISOString(), endDate: new Date().toISOString(), days };
+        const run = async (name, ok, fn) => { if (!ok) { need.push(name); return; } try { await fn(); } catch (e) { notes.push(`${name}: ${(e && e.message) || e}`); } };
+        if (cats.includes('steps')) await run('Steps', granted.has('steps'), () => fetchSteps(H, win, touch, report));
+        if (healthCfg.calories) await run('Calories', granted.has('calories'), () => fetchCalories(H, win, touch));
+        if (cats.includes('sleep')) await run('Sleep', granted.has('sleep'), () => fetchSleep(H, win, touch, report));
+        if (cats.includes('workouts')) await run('Exercise', granted.has('workouts'), () => fetchWorkouts(H, win, report));
+        if (cats.includes('heart')) await run('Heart rate', catGranted('heart', granted), () => fetchHeart(H, win, touch));
+        if (cats.includes('body')) await run('Body', catGranted('body', granted), () => fetchBody(H, win, touch));
+        if (cats.includes('vitals')) await run('Vitals', catGranted('vitals', granted), () => fetchVitals(H, win));
+        if (touched.size || cats.includes('workouts')) { persist(); touched.forEach(syncDayBio); render(); }
+        healthCfg.last = Date.now();
+        const bits = []; if (cats.includes('steps')) bits.push(report.todaySteps != null ? `today ${report.todaySteps.toLocaleString()} steps` : `${report.days} day${report.days === 1 ? '' : 's'}`);
+        if (report.sleep != null) bits.push(`sleep ${report.sleep} h`); if (cats.includes('workouts')) bits.push(`${report.activities} workout${report.activities === 1 ? '' : 's'} today`);
+        healthCfg.msg = 'Synced' + (bits.length ? ' • ' + bits.join(' • ') : '') + (healthCfg.stepsSrc ? ' • ' + (SRC_NAMES[healthCfg.stepsSrc] || 'one app') : '') + (need.length ? ` • Allow ${need.join(', ')} in Health Connect (tap Manage)` : '') + (notes.length ? ` • Skipped: ${notes.join('; ')}` : '');
+        save('health', healthCfg);
+      } catch (e) { setHealthMsg('Sync failed: ' + (e.message || e)); }
+      finally { healthBusy = false; renderHealthPanel(); if (healthAgain) { healthAgain = false; setTimeout(() => syncHealth(true), 50); } }
+    }
+    function startHealthAutoSync() {
+      if (!IS_NATIVE) return;
+      const tick = () => { if (healthCfg.on && document.visibilityState === 'visible') syncHealth(false); };
+      setInterval(tick, 15 * 60 * 1000); document.addEventListener('visibilitychange', tick);
+    }
+
+    // ---------------- Health data screen ----------------
+    function srcCheckHtml(sc) {
+      const best = sc.list[0], cur = healthCfg.stepsSrc;
+      const rec = best && best.total > sc.merged * 1.05 && cur !== best.id
+        ? `<div class="notice" style="margin:8px 0;"><b>${esc(best.name)}</b> recorded <b>${best.total.toLocaleString()}</b> steps today, more than Health Connect’s merged total of <b>${sc.merged.toLocaleString()}</b>. Using ${esc(best.name)} directly should match its own app.</div>` : '';
+      return `<div style="margin-top:10px;">${rec}<ul>
+        <li><div><div class="item-title">Automatic</div><div class="item-meta">Health Connect’s merged total · ${sc.merged.toLocaleString()} steps</div></div>${!cur ? '<span class="badge badge-pain-ok">In use</span>' : '<button type="button" class="mini-btn" onclick="setStepsSource(\'\')">Use</button>'}</li>
+        ${sc.list.map(x => `<li><div><div class="item-title">${esc(x.name)}</div><div class="item-meta">${x.total.toLocaleString()} steps today</div></div>${cur && cur === x.id ? '<span class="badge badge-pain-ok">In use</span>' : (x.id ? `<button type="button" class="mini-btn" onclick="setStepsSource('${esc(x.id)}')">Use</button>` : '')}</li>`).join('')}</ul>
+        <div class="item-meta" style="margin-top:6px;">Checked ${esc(new Date(sc.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}. If Samsung Health shows more than any row here, open Samsung Health once so it can pass its latest data to Health Connect, then check again.</div></div>`;
+    }
+    function renderHealthPanel() {
+      const el = $('health-sync-body'); if (!el) return;
+      if (!IS_NATIVE) {
+        el.innerHTML = `<div class="item-meta" style="line-height:1.5;">Health data sync is available in the <strong>FitSync Android app</strong>. It reads <strong>steps, sleep, exercise sessions, heart rate</strong> and more from Android’s <em>Health Connect</em>, which <strong>Samsung Health</strong>, Google Fit, Fitbit, Garmin and most watches write to. In this web version, add steps with the +1k buttons and log sleep by hand.</div>`;
+        return;
+      }
+      const last = healthCfg.last ? new Date(healthCfg.last).toLocaleString() : 'never', cur = healthCfg.stepsSrc ? (SRC_NAMES[healthCfg.stepsSrc] || healthCfg.stepsSrc) : 'Automatic (Health Connect merges your apps)';
+      el.innerHTML = `<div class="item-meta" style="margin-bottom:8px;">${healthCfg.on ? '✅ <strong style="color:var(--good);">Connected</strong>' : '⚪ Not connected'} • last sync: ${esc(last)}${healthCfg.msg ? `<br/>${esc(healthCfg.msg)}` : ''}</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          ${healthCfg.on ? '<button type="button" class="btn-primary btn-small" onclick="syncHealth(true)">Sync now</button><button type="button" class="mini-btn" onclick="disconnectHealth()">Turn off</button>' : '<button type="button" class="btn-primary btn-small" onclick="connectHealth()">Connect Health Connect</button>'}
+          <button type="button" class="mini-btn" onclick="openHealthApp()">Manage in Health Connect</button></div>
+        <div class="card-title" style="margin-bottom:4px;">What to sync</div>
+        ${Object.keys(HEALTH_CATS).map(k => `<label class="hrow"><input type="checkbox" ${healthCfg.cats[k] ? 'checked' : ''} onchange="setHealthCat('${k}', this.checked)" /><span><b>${esc(HEALTH_CATS[k].label)}</b><small>${esc(HEALTH_CATS[k].desc)}</small></span></label>`).join('')}
+        <label class="hrow"><input type="checkbox" ${healthCfg.calories ? 'checked' : ''} onchange="setHealthCalories(this.checked)" /><span><b>Active calories → “Exercise”</b><small>Off by default: your calorie goal already assumes an activity level, so adding burned calories on top can double-count.</small></span></label>
+        <div class="sub-box" style="margin-top:12px;"><b>Steps source</b><div class="item-meta" style="margin:2px 0 8px;">Using: ${esc(cur)}</div>
+          <button type="button" class="mini-btn" onclick="checkStepSources()">Check my step sources</button>${healthCfg.srcCheck ? srcCheckHtml(healthCfg.srcCheck) : ''}</div>
+        <details class="help" style="margin-top:12px;"><summary>Using Samsung Health? Tips for matching its numbers</summary><div class="help-body"><ol>
+          <li>In <strong>Samsung Health → Settings → Health Connect</strong>, switch on every data type you want to share (steps, sleep, exercise, heart rate…).</li>
+          <li>Samsung Health passes data to Health Connect in batches, so open <strong>Samsung Health</strong> first, then tap <em>Sync now</em> here.</li>
+          <li>Steps lower than Samsung’s? Tap <em>Check my step sources</em> and choose Samsung Health. In <strong>Health Connect → Data and access → Steps</strong> you can also move Samsung Health to the top of the priority list.</li>
+          <li>Anything you type yourself (sleep hours, weight, burned calories) is never overwritten by synced data.</li></ol></div></details>
+        <div class="item-meta" style="margin-top:8px;">Data refreshes whenever you open FitSync and every 15 minutes while it’s open. FitSync only reads from Health Connect; it never writes to it.</div>`;
+    }
+
+    // ---------------- Showing the data ----------------
+    function renderActivities(d) {
+      const card = $('activity-card'); if (!card) return;
+      const list = activities.filter(a => a.date === d).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      card.style.display = (list.length || (healthCfg.on && healthCfg.cats.workouts)) ? '' : 'none';
+      $('activity-sub').textContent = list.length ? `${list.reduce((s, a) => s + a.min, 0)} min · ${list.reduce((s, a) => s + a.kcal, 0)} kcal` : '';
+      $('activity-list').innerHTML = list.length ? list.map(a => `<div class="set-row"><div><div class="set-name">${esc(prettyType(a.type))}</div><div class="set-sub">${esc(new Date(a.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))} · ${a.min} min${a.kcal ? ` · ${a.kcal} kcal` : ''}${a.dist ? ` · ${a.dist >= 1000 ? r1(a.dist / 1609.34) + ' mi' : a.dist + ' m'}` : ''}</div><div><span class="badge badge-user">${esc(a.src)}</span></div></div></div>`).join('') : '<div class="empty-msg">No exercise recorded by your devices for this day.</div>';
+      const x = $('tile-workout-extra'); if (x) x.textContent = list.length ? `+ ${list.length} from your devices (${list.reduce((s, a) => s + a.min, 0)} min)` : '';
+    }
+    function sleepStagesHtml(b) {
+      const s = b && b.sleepStages; if (!s) return '';
+      const tot = s.deep + s.rem + s.light + s.awake || 1, seg = (k, c) => s[k] > 0 ? `<i style="flex:${s[k]}; background:${c};"></i>` : '';
+      const leg = (k, c, l) => `<span class="lg"><i style="background:${c};"></i>${l} <b>${Math.floor(s[k] / 60)}h ${s[k] % 60}m</b></span>`;
+      return `<div class="card"><div class="card-head"><h3>Sleep stages</h3><span class="item-meta">${esc(b.sleepSrc || '')}</span></div><div class="stagebar">${seg('deep', 'var(--sleep)')}${seg('rem', 'var(--fat)')}${seg('light', 'var(--fiber)')}${seg('awake', 'var(--warn)')}</div>
+        <div class="stage-legend">${leg('deep', 'var(--sleep)', 'Deep')}${leg('rem', 'var(--fat)', 'REM')}${leg('light', 'var(--fiber)', 'Light')}${leg('awake', 'var(--warn)', 'Awake')}</div></div>`;
+    }
+    const VITAL_DEFS = [['spo2', 'Blood oxygen', v => `${r1(v.v)}%`], ['hrv', 'Heart-rate variability', v => `${Math.round(v.v)} ms`], ['resp', 'Breathing rate', v => `${r1(v.v)} /min`],
+      ['bp', 'Blood pressure', v => `${Math.round(v.sys || 0)}/${Math.round(v.dia || 0)} mmHg`], ['temp', 'Body temperature', v => `${r1(v.v)}°${/fahren/i.test(v.unit) ? 'F' : 'C'}`], ['vo2', 'VO₂ max', v => `${r1(v.v)} mL/kg/min`], ['glucose', 'Blood glucose', v => `${Math.round(v.v)} mg/dL`]];
+    function renderVitalsPane(d) {
+      const el = $('vitals-body'); if (!el) return;
+      const days = lastDays(7), rest = days.map(x => (bios[x] || {}).restHr || 0), avg = days.map(x => (bios[x] || {}).avgHr || 0), b = bios[d] || {};
+      const rows = VITAL_DEFS.filter(([k]) => vitals[k] && (vitals[k].v || vitals[k].sys));
+      if (!rest.some(Boolean) && !avg.some(Boolean) && !rows.length) {
+        el.innerHTML = `<div class="card"><div class="empty-msg" style="padding:18px 0;">No heart or vitals data yet.</div><p class="item-meta center" style="margin-bottom:10px;">${IS_NATIVE ? 'Turn on <b>Heart rate</b> and <b>Vitals</b> in Health data, and make sure Samsung Health shares them with Health Connect.' : 'These come from your watch or phone via the FitSync Android app.'}</p>${IS_NATIVE ? '<button type="button" class="btn-primary" onclick="openMore(\'steps\')">Open Health data</button>' : ''}</div>`; return;
+      }
+      el.innerHTML = `<div class="card"><div class="card-head"><h3>Resting heart rate</h3><span class="item-meta">${b.restHr ? b.restHr + ' bpm today' : 'last 7 days'}</span></div>${rest.some(Boolean) ? barsHtml(rest, days.map(dayLetter), 0, 'var(--danger)', v => v, Math.max(0, Math.min(...rest.filter(Boolean)) - 8)) : '<div class="empty-msg">No resting heart rate shared.</div>'}
+        ${b.avgHr ? `<div class="row-3 stats" style="margin-top:10px;"><div class="stat"><b>${b.avgHr}</b><small>average bpm</small></div><div class="stat"><b>${b.hrMin || '—'}</b><small>lowest</small></div><div class="stat"><b>${b.hrMax || '—'}</b><small>highest</small></div></div>` : ''}</div>
+        ${rows.length ? `<div class="card"><div class="card-head"><h3>Latest readings</h3></div><ul>${rows.map(([k, l, f]) => { const v = vitals[k]; return `<li><div><div class="item-title">${esc(l)}</div><div class="item-meta">${esc(new Date(v.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} · ${esc(v.src || '')}</div></div><b>${esc(f(v))}</b></li>`; }).join('')}</ul></div>` : ''}`;
     }
 
     // ---------------- Boot ----------------
