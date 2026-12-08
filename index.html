@@ -990,8 +990,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.2.0';
+    const APP_VERSION = '3.2.1';
     const CHANGELOG = [
+      { v: '3.2.1', d: '2026-12-08', items: [
+        'Health data screen now shows why Health Connect can’t be reached (plugin missing from the build, Health Connect needs an update, or not available) instead of a generic message'
+      ]},
       { v: '3.2.0', d: '2026-12-08', items: [
         'Health data from Samsung Health and other apps via Health Connect: steps, sleep (with stages), exercise sessions, heart rate, weight and body fat, and vitals',
         'Check my step sources: compare each app’s step count with Health Connect’s merged total, and use Samsung Health’s own count',
@@ -2898,7 +2901,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       document.querySelectorAll('.subpage').forEach(p => p.classList.toggle('active', p.id === 'more-' + name)); window.scrollTo(0, 0);
       if (name === 'account') renderAccount();
       if (name === 'squad') { renderSquadTab(); if (uid && activeSquadId) loadSquadFeed(activeSquadId); else refreshSquads(); }
-      if (name === 'steps') renderHealthPanel();
+      if (name === 'steps') { renderHealthPanel(); refreshHealthDiag(); }
       if (name === 'reminders') { renderReminders(); if (IS_NATIVE) lnCheckPerm().then(renderReminders); }
       if (name === 'goals') initGoalInputs();
     }
@@ -3315,7 +3318,27 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     const typesFor = cats => [...new Set(cats.flatMap(c => HEALTH_CATS[c].types).concat(healthCfg.calories ? ['calories'] : []))];
     const prettyType = t => { const s = String(t || 'workout').replace(/([A-Z])/g, ' $1').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
     function setHealthMsg(m) { healthCfg.msg = m; save('health', healthCfg); }
-    async function healthReady(H) { try { const a = await H.isAvailable(); return !!(a && a.available); } catch (e) { return false; } }
+    let healthWhy = '';
+    // Returns true when Health Connect is usable; otherwise remembers the real reason ('MISSING' = this app build has no Health plugin)
+    async function healthReady(H) {
+      try { const a = await H.isAvailable(); if (a && a.available) { healthWhy = ''; return true; } healthWhy = (a && a.reason) || 'Health Connect is unavailable on this phone.'; return false; }
+      catch (e) { const m = String((e && e.message) || e); healthWhy = /not implemented|unimplemented|not available on android/i.test(m) ? 'MISSING' : m; return false; }
+    }
+    function healthWhyText() {
+      if (healthWhy === 'MISSING') return 'This build of the app doesn’t include the Health plugin. On GitHub, upload the whole update (including the android-app files), run Build Android APK again, then reinstall.';
+      return (healthWhy || 'Health Connect isn’t available right now.') + (/update/i.test(healthWhy) ? ' Open the Play Store to update it.' : '');
+    }
+    function healthUnavailable() {
+      setHealthMsg(healthWhyText()); renderHealthPanel();
+      toast(healthWhy === 'MISSING' ? 'Health plugin missing from this app build — details below' : (healthWhy || 'Health Connect isn’t available right now'));
+    }
+    async function refreshHealthDiag() {
+      const H = HP(); if (!H) { healthCfg.diag = IS_NATIVE ? '⚠️ Health plugin not found' : ''; renderHealthPanel(); return; }
+      let v = ''; try { const r = await H.getPluginVersion(); v = r && r.version ? ' v' + r.version : ''; } catch (e) { /* plugin may be missing */ }
+      const ok = await healthReady(H);
+      healthCfg.diag = healthWhy === 'MISSING' ? '⚠️ The Health plugin is missing from this build of the app' : ok ? `✅ Health plugin${v} installed · Health Connect available` : `⚠️ Health plugin${v} installed · ${healthWhy}`;
+      renderHealthPanel();
+    }
     async function healthAuth(H, types, ask) {
       const st = await (ask ? H.requestAuthorization({ read: types }) : H.checkAuthorization({ read: types }));
       return new Set((st && st.readAuthorized) || []);
@@ -3330,7 +3353,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     async function connectHealth() {
       const H = HP(); if (!H) return toast('Health data sync works in the FitSync Android app');
       try {
-        if (!(await healthReady(H))) { if (confirm('Health Connect isn’t installed or ready on this phone. Open its Play Store page?')) openHealthConnectInStore(); return; }
+        if (!(await healthReady(H))) { healthUnavailable(); if (healthWhy !== 'MISSING' && confirm(healthWhyText() + '\n\nOpen the Health Connect page in the Play Store?')) openHealthConnectInStore(); return; }
         const got = await healthAuth(H, typesFor(enabledCats().length ? enabledCats() : ['steps']), true);
         if (!got.has('steps') && !enabledCats().some(c => catGranted(c, got))) { setHealthMsg('Permission wasn’t granted. Open Health Connect → App permissions → FitSync Elite and allow what you’d like to sync.'); renderHealthPanel(); return; }
         healthCfg.on = true; save('health', healthCfg); await syncHealth(true);
@@ -3342,7 +3365,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const H = HP(); if (!H || !HEALTH_CATS[cat]) return;
       if (on) {
         try {
-          if (!(await healthReady(H))) { toast('Health Connect isn’t available right now'); renderHealthPanel(); return; }
+          if (!(await healthReady(H))) { healthUnavailable(); return; }
           const got = await healthAuth(H, typesFor([cat]), true);
           if (!catGranted(cat, got)) { toast(`${HEALTH_CATS[cat].label}: permission wasn’t granted`); renderHealthPanel(); return; }
         } catch (e) { toast('Couldn’t request permission'); renderHealthPanel(); return; }
@@ -3364,7 +3387,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     async function checkStepSources() {
       const H = HP(); if (!H) return;
       try {
-        if (!(await healthReady(H))) return toast('Health Connect isn’t available right now');
+        if (!(await healthReady(H))) { healthUnavailable(); return; }
         if (!(await healthAuth(H, ['steps'], false)).has('steps')) { toast('Allow Steps first'); return; }
         const a = new Date(); a.setHours(0, 0, 0, 0); const now = new Date();
         const raw = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: now.toISOString(), limit: 20000 });
@@ -3483,7 +3506,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       if (healthBusy) { healthAgain = true; return; }                        // a sync is running: do one more right after, so nothing you switch on is skipped
       healthBusy = true; const notes = [], need = [], touched = new Set(), report = { days: 0, todaySteps: null, sleep: null, activities: 0 }, touch = d => touched.add(d);
       try {
-        if (!(await healthReady(H))) { setHealthMsg('Health Connect isn’t available on this phone right now. Open the Health Connect app once, then tap Sync now.'); return; }
+        if (!(await healthReady(H))) { setHealthMsg(healthWhyText()); return; }
         const cats = enabledCats(), granted = await healthAuth(H, typesFor(cats), false);
         const nDays = (manual || !healthCfg.last) ? 14 : 4;
         const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (nDays - 1));
@@ -3529,7 +3552,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         return;
       }
       const last = healthCfg.last ? new Date(healthCfg.last).toLocaleString() : 'never', cur = healthCfg.stepsSrc ? (SRC_NAMES[healthCfg.stepsSrc] || healthCfg.stepsSrc) : 'Automatic (Health Connect merges your apps)';
-      el.innerHTML = `<div class="item-meta" style="margin-bottom:8px;">${healthCfg.on ? '✅ <strong style="color:var(--good);">Connected</strong>' : '⚪ Not connected'} • last sync: ${esc(last)}${healthCfg.msg ? `<br/>${esc(healthCfg.msg)}` : ''}</div>
+      el.innerHTML = `<div class="item-meta" style="margin-bottom:8px;">${healthCfg.on ? '✅ <strong style="color:var(--good);">Connected</strong>' : '⚪ Not connected'} • last sync: ${esc(last)}${healthCfg.msg ? `<br/>${esc(healthCfg.msg)}` : ''}${healthCfg.diag ? `<br/><span style="color:var(--text);">${esc(healthCfg.diag)}</span>` : ''}</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
           ${healthCfg.on ? '<button type="button" class="btn-primary btn-small" onclick="syncHealth(true)">Sync now</button><button type="button" class="mini-btn" onclick="disconnectHealth()">Turn off</button>' : '<button type="button" class="btn-primary btn-small" onclick="connectHealth()">Connect Health Connect</button>'}
           <button type="button" class="mini-btn" onclick="openHealthApp()">Manage in Health Connect</button></div>
