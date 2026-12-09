@@ -770,7 +770,7 @@
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
   <li><strong>Search:</strong> type a food or brand and tap Search. Results come from the USDA database and Open Food Facts, plus your own past foods. Tap one, choose an amount (grams, ounces or servings), then log it.</li>
-  <li><strong>Scan:</strong> tap the barcode icon. If your browser can’t scan, type the digits under the camera view.</li>
+  <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
   <li><strong>Add manually</strong> and the <strong>protein builder</strong> are folded under the search box.</li>
   <li>Packaged-food data is crowd-sourced, so check the numbers against the label when it matters.</li></ul></div></details>
@@ -990,8 +990,17 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.2.1';
+    const APP_VERSION = '3.2.4';
     const CHANGELOG = [
+      { v: '3.2.4', d: '2026-12-10', items: [
+        'Health data: new Run health check shows what Health Connect reports for every data type, switching a data type on now connects automatically, and an empty result explains what to check'
+      ]},
+      { v: '3.2.3', d: '2026-12-09', items: [
+        'Barcode scanning in the Android app now uses Google’s built-in scanner (no camera permission needed; one-time download on first use)'
+      ]},
+      { v: '3.2.2', d: '2026-12-09', items: [
+        'Barcode scanner: a product that isn’t in Open Food Facts is no longer reported as an error (HTTP 404); the app now also checks USDA branded foods by UPC and gives a clear message with a shortcut to search by name'
+      ]},
       { v: '3.2.1', d: '2026-12-08', items: [
         'Health data screen now shows why Health Connect can’t be reached (plugin missing from the build, Health Connect needs an update, or not available) instead of a generic message'
       ]},
@@ -2051,12 +2060,6 @@
     const catOptions = sel => ['Breakfast', 'Lunch', 'Dinner', 'Snack'].map(c => `<option value="${c}" ${c === sel ? 'selected' : ''}>${c}</option>`).join('');
 
     // ---------------- 1. Food database search (USDA FoodData Central + Open Food Facts) ----------------
-    async function fetchJson(url, ms = 15000) {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-      try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-      catch (e) { if (e && e.name === 'AbortError') throw new Error('the food database took too long to answer'); throw e; }
-      finally { clearTimeout(t); }
-    }
     const OFF_FIELDS = 'code,product_name,brands,nutriments,serving_size,serving_quantity';
     function offToFood(p) {
       if (!p || !p.product_name) return null;
@@ -2194,38 +2197,6 @@
     // ---------------- 2. Barcode scanner ----------------
     let scanStream = null, scanTimer = null;
     function stopScanner() { clearInterval(scanTimer); scanTimer = null; if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } }
-    async function openScanner() {
-      showModal(`<h3 style="margin-bottom:8px;">📷 Scan a barcode</h3>
-        <video id="scan-video" playsinline muted style="width:100%; border-radius:10px; background:#000; max-height:260px;"></video>
-        <div id="scan-msg" class="item-meta" style="margin:8px 0;">Point the camera at the barcode.</div>
-        <div class="row-2" style="grid-template-columns:1fr auto; margin-bottom:8px;"><input id="scan-manual" inputmode="numeric" placeholder="Or type the barcode digits" /><button type="button" class="sec-btn" style="width:auto;" onclick="lookupBarcode($('scan-manual').value)">Look up</button></div>
-        <button type="button" onclick="closeModal()">Close</button>`);
-      const msg = $('scan-msg');
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = 'Camera scanning isn’t supported in this browser. Type the barcode digits below instead.'; return; }
-      try {
-        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        const v = $('scan-video'); if (!v) { stopScanner(); return; }
-        v.srcObject = scanStream; await v.play();
-        const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-        scanTimer = setInterval(async () => { try { const codes = await det.detect(v); if (codes.length) { stopScanner(); lookupBarcode(codes[0].rawValue); } } catch (e) { /* keep scanning */ } }, 350);
-      } catch (e) { msg.textContent = 'Couldn’t open the camera (' + (e.name || 'error') + '). Allow camera access, or type the digits below.'; }
-    }
-    async function lookupBarcode(raw) {
-      const code = String(raw || '').replace(/\D/g, '');
-      if (code.length < 6 || code.length > 14) return toast('Enter 6–14 digits');
-      stopScanner();
-      if (!navigator.onLine) return toast('Offline — barcode lookup needs a connection');
-      const msg = $('scan-msg'); if (msg) msg.textContent = 'Looking up ' + code + '…';
-      try {
-        const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`;
-        let j;
-        try { j = await fetchJson(url, 12000); }
-        catch (e1) { if (msg) msg.textContent = 'Slow response — trying once more…'; j = await fetchJson(url, 20000); }   // Open Food Facts is a free service and can be slow
-        const f = j && j.status === 1 ? offToFood(j.product) : null;
-        if (!f) { if (msg) msg.textContent = 'Not found in Open Food Facts. Try searching by name, or add it manually.'; return; }
-        openFoodModal(f);
-      } catch (e) { if (msg) msg.textContent = 'Couldn’t reach the food database (' + (e.message || e) + '). Check your connection and tap Look up to try again, or search by name instead.'; }
-    }
 
     // ---------------- 3. Recent / frequent foods and saved meals ----------------
     let quickMode = 'recent', quickList = [];
@@ -3370,7 +3341,8 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
           if (!catGranted(cat, got)) { toast(`${HEALTH_CATS[cat].label}: permission wasn’t granted`); renderHealthPanel(); return; }
         } catch (e) { toast('Couldn’t request permission'); renderHealthPanel(); return; }
       }
-      healthCfg.cats[cat] = !!on; save('health', healthCfg); renderHealthPanel(); if (healthCfg.on && on) syncHealth(true);
+      healthCfg.cats[cat] = !!on; if (on) healthCfg.on = true;                                   // choosing a data type connects you
+      save('health', healthCfg); renderHealthPanel(); if (healthCfg.on && on) syncHealth(true);
     }
     async function setHealthCalories(on) {
       const H = HP(); if (!H) return;
@@ -3499,6 +3471,42 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       save('vitals', vitals); queueState('vitals', vitals);
     }
 
+    // ---------------- Health check: shows exactly what this phone reports, per data type ----------------
+    const errText = e => String((e && e.message) || e || 'unknown error');
+    function showHealthReport(text) {
+      showModal(`<h3 style="margin-bottom:6px;">Health check</h3><div class="item-meta" style="margin-bottom:8px;">This shows what Health Connect told FitSync. If something is missing, copy this and send it to me.</div>
+        <pre id="health-report" style="white-space:pre-wrap; word-break:break-word; font-size:.78rem; line-height:1.5; background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:12px; max-height:46vh; overflow:auto;">${esc(text)}</pre>
+        <div class="row-2"><button type="button" class="btn-primary" onclick="copyHealthReport()">Copy report</button><button type="button" onclick="closeModal()">Close</button></div>`);
+    }
+    function copyHealthReport() { const t = ($('health-report') || {}).textContent || ''; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Report copied'), () => toast('Couldn’t copy')); else toast('Copy isn’t available here'); }
+    async function runHealthCheck() {
+      const H = HP(); if (!H) { showHealthReport('FitSync isn’t running inside the Android app, so there is no Health Connect to check.'); return; }
+      const L = []; showHealthReport('Checking…');
+      L.push(`FitSync ${APP_VERSION} · ${new Date().toLocaleString()}`, `Connected in app: ${healthCfg.on ? 'yes' : 'NO (tap Connect Health Connect)'} · last sync: ${healthCfg.last ? new Date(healthCfg.last).toLocaleString() : 'never'}`,
+        `Switched on: ${enabledCats().join(', ') || 'nothing'}${healthCfg.stepsSrc ? ' · steps source: ' + (SRC_NAMES[healthCfg.stepsSrc] || healthCfg.stepsSrc) : ''}`);
+      try { const v = await H.getPluginVersion(); L.push('Health plugin: v' + ((v && v.version) || '?')); } catch (e) { L.push('Health plugin version: not available (' + errText(e) + ')'); }
+      try { const a = await H.isAvailable(); L.push('Health Connect: ' + (a && a.available ? 'available' : 'NOT available — ' + ((a && a.reason) || 'no reason given'))); if (!(a && a.available)) { showHealthReport(L.join('\n')); return; } }
+      catch (e) { L.push('Health Connect: ERROR — ' + errText(e) + (/not implemented/i.test(errText(e)) ? '  (this app build is missing the Health plugin)' : '')); showHealthReport(L.join('\n')); return; }
+      const all = ['steps', 'sleep', 'workouts', 'heartRate', 'restingHeartRate', 'weight', 'bodyFat', 'oxygenSaturation', 'heartRateVariability', 'respiratoryRate', 'bloodPressure', 'bodyTemperature', 'vo2Max', 'bloodGlucose', 'distance', 'calories'];
+      let granted = new Set();
+      try { granted = await healthAuth(H, all, false); L.push('Allowed for FitSync: ' + (granted.size ? [...granted].join(', ') : 'NONE'), 'Not allowed: ' + (all.filter(t => !granted.has(t)).join(', ') || 'none')); }
+      catch (e) { L.push('Permission check ERROR — ' + errText(e)); }
+      const start = new Date(); start.setDate(start.getDate() - 13); start.setHours(0, 0, 0, 0); const range = { startDate: start.toISOString(), endDate: new Date().toISOString() };
+      const probe = async (label, fn) => { try { L.push(`${label}: ${await fn()}`); } catch (e) { L.push(`${label}: ERROR — ${errText(e)}`); } };
+      L.push('— Last 14 days —');
+      if (granted.has('steps')) {
+        await probe('Steps (Health Connect merged)', async () => { const r = await H.queryAggregated({ dataType: 'steps', ...range, bucket: 'day', aggregation: 'sum' }); const s = (r && r.samples) || []; const t = s.filter(x => localDay(x.startDate) === todayStr()).reduce((a, x) => a + (Number(x.value) || 0), 0); return `${s.length} day(s) with data · today ${Math.round(t).toLocaleString()}`; });
+        await probe('Steps by app, today', async () => { const a = new Date(); a.setHours(0, 0, 0, 0); const r = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: new Date().toISOString(), limit: 20000 }); const by = {}; ((r && r.samples) || []).forEach(x => { const k = srcLabel(x); by[k] = (by[k] || 0) + (Number(x.value) || 0); }); return Object.keys(by).length ? Object.keys(by).map(k => `${k} ${Math.round(by[k]).toLocaleString()}`).join(' · ') : 'no records'; });
+      } else L.push('Steps: not allowed');
+      const count = async (type, extra = {}) => { const r = await H.readSamples({ dataType: type, ...range, limit: 200, ...extra }); const s = (r && r.samples) || []; const apps = [...new Set(s.map(srcLabel))].join(', '); return `${s.length} record(s)${apps ? ' from ' + apps : ''}`; };
+      for (const [label, type] of [['Sleep', 'sleep'], ['Resting heart rate', 'restingHeartRate'], ['Heart rate', 'heartRate'], ['Weight', 'weight'], ['Body fat', 'bodyFat'], ['Blood oxygen', 'oxygenSaturation'], ['HRV', 'heartRateVariability'], ['Blood pressure', 'bloodPressure']]) {
+        if (granted.has(type)) await probe(label, () => count(type)); else L.push(`${label}: not allowed`);
+      }
+      if (granted.has('workouts')) await probe('Exercise sessions', async () => { const r = await H.queryWorkouts(range); const w = (r && r.workouts) || []; return `${w.length} session(s)${w.length ? ' from ' + [...new Set(w.map(srcLabel))].join(', ') : ''}`; }); else L.push('Exercise sessions: not allowed');
+      L.push('', 'Reading guide: “not allowed” → switch it on under What to sync and approve the prompt, or Manage in Health Connect. “0 records” while allowed → the data isn’t reaching Health Connect: in Samsung Health → Settings → Health Connect switch that type on, open Samsung Health, then run this again.');
+      showHealthReport(L.join('\n'));
+    }
+
     // ---------------- The sync ----------------
     async function syncHealth(manual) {
       const H = HP();
@@ -3522,9 +3530,10 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         if (cats.includes('vitals')) await run('Vitals', catGranted('vitals', granted), () => fetchVitals(H, win));
         if (touched.size || cats.includes('workouts')) { persist(); touched.forEach(syncDayBio); render(); }
         healthCfg.last = Date.now();
+        const noData = cats.includes('steps') && !need.length && !notes.length && report.days === 0 && report.todaySteps == null;
         const bits = []; if (cats.includes('steps')) bits.push(report.todaySteps != null ? `today ${report.todaySteps.toLocaleString()} steps` : `${report.days} day${report.days === 1 ? '' : 's'}`);
         if (report.sleep != null) bits.push(`sleep ${report.sleep} h`); if (cats.includes('workouts')) bits.push(`${report.activities} workout${report.activities === 1 ? '' : 's'} today`);
-        healthCfg.msg = 'Synced' + (bits.length ? ' • ' + bits.join(' • ') : '') + (healthCfg.stepsSrc ? ' • ' + (SRC_NAMES[healthCfg.stepsSrc] || 'one app') : '') + (need.length ? ` • Allow ${need.join(', ')} in Health Connect (tap Manage)` : '') + (notes.length ? ` • Skipped: ${notes.join('; ')}` : '');
+        healthCfg.msg = 'Synced' + (bits.length ? ' • ' + bits.join(' • ') : '') + (healthCfg.stepsSrc ? ' • ' + (SRC_NAMES[healthCfg.stepsSrc] || 'one app') : '') + (noData ? ' • Health Connect returned no step data. In Samsung Health → Settings → Health Connect make sure sharing is on, open Samsung Health once, then tap Sync now (or Run health check below).' : '') + (need.length ? ` • Allow ${need.join(', ')} in Health Connect (tap Manage)` : '') + (notes.length ? ` • Skipped: ${notes.join('; ')}` : '');
         save('health', healthCfg);
       } catch (e) { setHealthMsg('Sync failed: ' + (e.message || e)); }
       finally { healthBusy = false; renderHealthPanel(); if (healthAgain) { healthAgain = false; setTimeout(() => syncHealth(true), 50); } }
@@ -3555,7 +3564,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       el.innerHTML = `<div class="item-meta" style="margin-bottom:8px;">${healthCfg.on ? '✅ <strong style="color:var(--good);">Connected</strong>' : '⚪ Not connected'} • last sync: ${esc(last)}${healthCfg.msg ? `<br/>${esc(healthCfg.msg)}` : ''}${healthCfg.diag ? `<br/><span style="color:var(--text);">${esc(healthCfg.diag)}</span>` : ''}</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
           ${healthCfg.on ? '<button type="button" class="btn-primary btn-small" onclick="syncHealth(true)">Sync now</button><button type="button" class="mini-btn" onclick="disconnectHealth()">Turn off</button>' : '<button type="button" class="btn-primary btn-small" onclick="connectHealth()">Connect Health Connect</button>'}
-          <button type="button" class="mini-btn" onclick="openHealthApp()">Manage in Health Connect</button></div>
+          <button type="button" class="mini-btn" onclick="openHealthApp()">Manage in Health Connect</button><button type="button" class="mini-btn" onclick="runHealthCheck()">Run health check</button></div>
         <div class="card-title" style="margin-bottom:4px;">What to sync</div>
         ${Object.keys(HEALTH_CATS).map(k => `<label class="hrow"><input type="checkbox" ${healthCfg.cats[k] ? 'checked' : ''} onchange="setHealthCat('${k}', this.checked)" /><span><b>${esc(HEALTH_CATS[k].label)}</b><small>${esc(HEALTH_CATS[k].desc)}</small></span></label>`).join('')}
         <label class="hrow"><input type="checkbox" ${healthCfg.calories ? 'checked' : ''} onchange="setHealthCalories(this.checked)" /><span><b>Active calories → “Exercise”</b><small>Off by default: your calorie goal already assumes an activity level, so adding burned calories on top can double-count.</small></span></label>
@@ -3597,6 +3606,109 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       el.innerHTML = `<div class="card"><div class="card-head"><h3>Resting heart rate</h3><span class="item-meta">${b.restHr ? b.restHr + ' bpm today' : 'last 7 days'}</span></div>${rest.some(Boolean) ? barsHtml(rest, days.map(dayLetter), 0, 'var(--danger)', v => v, Math.max(0, Math.min(...rest.filter(Boolean)) - 8)) : '<div class="empty-msg">No resting heart rate shared.</div>'}
         ${b.avgHr ? `<div class="row-3 stats" style="margin-top:10px;"><div class="stat"><b>${b.avgHr}</b><small>average bpm</small></div><div class="stat"><b>${b.hrMin || '—'}</b><small>lowest</small></div><div class="stat"><b>${b.hrMax || '—'}</b><small>highest</small></div></div>` : ''}</div>
         ${rows.length ? `<div class="card"><div class="card-head"><h3>Latest readings</h3></div><ul>${rows.map(([k, l, f]) => { const v = vitals[k]; return `<li><div><div class="item-title">${esc(l)}</div><div class="item-meta">${esc(new Date(v.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} · ${esc(v.src || '')}</div></div><b>${esc(f(v))}</b></li>`; }).join('')}</ul></div>` : ''}`;
+    }
+
+    // ====================================================================
+    // v3.2.2 — barcode lookup: "not found" is not an error; USDA branded foods as a fallback
+    // ====================================================================
+    async function fetchJson(url, ms = 15000, allow404 = false) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+      try {
+        const r = await fetch(url, { signal: ctl.signal });
+        if (r.status === 404 && allow404) { try { return await r.json(); } catch (e) { return { status: 0 }; } }     // Open Food Facts answers 404 for "no such product"
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.json();
+      }
+      catch (e) { if (e && e.name === 'AbortError') throw new Error('the food database took too long to answer'); throw e; }
+      finally { clearTimeout(t); }
+    }
+    function usdaBrandedToFood(f) {
+      const base = usdaToFood(f); if (!base) return null;
+      base.brand = String(f.brandName || f.brandOwner || '').slice(0, 40); base.source = 'USDA Branded';
+      const sz = Number(f.servingSize), unit = String(f.servingSizeUnit || '').toLowerCase();
+      if (sz > 0 && /^(g|grm|gram|grams)$/.test(unit)) { base.servingG = sz; base.servingText = String(f.householdServingFullText || (sz + ' g')).slice(0, 30); }
+      return base;
+    }
+    async function lookupBarcode(raw) {
+      const code = String(raw || '').replace(/\D/g, '');
+      if (code.length < 6 || code.length > 14) return toast('Enter 6–14 digits');
+      stopScanner();
+      if (!navigator.onLine) return toast('Offline — barcode lookup needs a connection');
+      const msg = $('scan-msg'), say = t => { if (msg) msg.textContent = t; };
+      say('Looking up ' + code + '…');
+      let food = null, failures = 0;
+      try {                                                                                        // 1) Open Food Facts
+        const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`; let j;
+        try { j = await fetchJson(url, 12000, true); } catch (e1) { say('Slow response — trying once more…'); j = await fetchJson(url, 20000, true); }
+        if (j && j.status === 1) food = offToFood(j.product);
+      } catch (e) { failures++; }
+      if (!food) {                                                                                 // 2) USDA branded foods, matched by UPC
+        say('Not in Open Food Facts — checking USDA…');
+        const strip = s => String(s || '').replace(/^0+/, ''), variants = [...new Set([code, strip(code), code.length === 12 ? '0' + code : ''].filter(Boolean))].slice(0, 3);
+        for (const v of variants) {
+          try {
+            const j = await fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(v)}&pageSize=5&dataType=Branded&api_key=${encodeURIComponent(CFG.USDA_API_KEY || 'DEMO_KEY')}`, 12000, true);
+            const hit = ((j && j.foods) || []).find(f => strip(f.gtinUpc) === strip(code));
+            if (hit) { food = usdaBrandedToFood(hit); if (food) break; }
+          } catch (e) { failures++; }
+        }
+      }
+      if (food) { openFoodModal(food); return; }
+      say(failures >= 2 ? 'Couldn’t reach the food databases. Check your connection and tap Look up to try again.' : `No product found for barcode ${code} in Open Food Facts or USDA (some regional and store-brand items aren’t listed). Search by name, or add it manually.`);
+      if (msg && !$('scan-alt')) msg.insertAdjacentHTML('afterend', '<button type="button" id="scan-alt" class="btn-ghost" style="margin-bottom:8px;" onclick="closeModal(); $(\'food-search\').focus()">Search by name instead</button>');
+    }
+
+
+    // ====================================================================
+    // v3.2.3 — barcode scanning: Google's native scanner in the Android app, browser scanner on the web
+    // ====================================================================
+    const SCAN_FORMATS = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
+    function scannerShell(withVideo, native) {
+      showModal(`<h3 style="margin-bottom:8px;">📷 Scan a barcode</h3>
+        ${withVideo ? '<video id="scan-video" playsinline muted style="width:100%; border-radius:10px; background:#000; max-height:260px;"></video>' : ''}
+        <div id="scan-msg" class="item-meta" style="margin:8px 0;">${native ? 'Opening the scanner…' : 'Point the camera at the barcode.'}</div>
+        ${native ? '<button type="button" class="btn-primary" style="margin-bottom:8px;" onclick="scanWithCamera()">Scan with camera</button>' : ''}
+        <div class="row-2" style="grid-template-columns:1fr auto; margin-bottom:8px;"><input id="scan-manual" inputmode="numeric" placeholder="Or type the barcode digits" /><button type="button" class="sec-btn" style="width:auto;" onclick="lookupBarcode($('scan-manual').value)">Look up</button></div>
+        <button type="button" onclick="closeModal()">Close</button>`);
+    }
+    function installScannerModule(S) {                                   // one-time download of Google's scanner component
+      return new Promise(async (res, rej) => {
+        let handle = null; const finish = (fn, v) => { clearTimeout(timer); try { handle && handle.remove(); } catch (e) { /* ignore */ } fn(v); };
+        const timer = setTimeout(() => finish(rej, new Error('the download timed out')), 90000);
+        try {
+          handle = await S.addListener('googleBarcodeScannerModuleInstallProgress', ev => { if (ev.state === 4) finish(res); else if (ev.state === 3 || ev.state === 5) finish(rej, new Error('the download failed')); });
+          await S.installGoogleBarcodeScannerModule();
+        } catch (e) { finish(rej, e); }
+      });
+    }
+    async function scanWithCamera() {
+      const S = nativePlugin('BarcodeScanner'), say = t => { const m = $('scan-msg'); if (m) m.textContent = t; };
+      if (!S) return;
+      try {
+        say('Opening the scanner…');
+        const av = await S.isGoogleBarcodeScannerModuleAvailable();
+        if (!(av && av.available)) { say('Getting Google’s scanner ready (one-time download)…'); await installScannerModule(S); }
+        const r = await S.scan({ formats: SCAN_FORMATS, autoZoom: true });
+        const b = r && r.barcodes && r.barcodes[0], code = b && (b.rawValue || b.displayValue);
+        if (code) { await lookupBarcode(code); return; }
+        say('No barcode detected. Tap “Scan with camera” to try again, or type the digits below.');
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        say(/cancel/i.test(m) ? 'Scan cancelled. Tap “Scan with camera” to try again, or type the digits below.' : 'Couldn’t open the scanner (' + m + '). You can type the digits below instead.');
+      }
+    }
+    async function openScanner() {
+      if (nativePlugin('BarcodeScanner')) { scannerShell(false, true); scanWithCamera(); return; }       // Android app
+      scannerShell(true, false);                                                                       // browser: camera + BarcodeDetector
+      const msg = $('scan-msg');
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = 'Camera scanning isn’t supported in this browser. Type the barcode digits below instead.'; return; }
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        const v = $('scan-video'); if (!v) { stopScanner(); return; }
+        v.srcObject = scanStream; await v.play();
+        const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        scanTimer = setInterval(async () => { try { const codes = await det.detect(v); if (codes.length) { stopScanner(); lookupBarcode(codes[0].rawValue); } } catch (e) { /* keep scanning */ } }, 350);
+      } catch (e) { msg.textContent = 'Couldn’t open the camera (' + (e.name || 'error') + '). Allow camera access, or type the digits below.'; }
     }
 
     // ---------------- Boot ----------------
