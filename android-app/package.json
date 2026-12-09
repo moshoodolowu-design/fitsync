@@ -1,6 +1,6 @@
 {
   "name": "fitsync-elite-android",
-  "version": "3.2.0",
+  "version": "3.2.3",
   "private": true,
   "description": "FitSync Elite Android app (Capacitor wrapper with Health Connect step sync)",
   "scripts": {
@@ -11,6 +11,7 @@
     "build:release": "node scripts/sync-web.js && cap sync android && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^8.2.2",
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",
