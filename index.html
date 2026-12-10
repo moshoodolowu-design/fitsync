@@ -769,7 +769,7 @@
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
-  <li><strong>Search:</strong> type a food or brand and tap Search. Results come from the USDA database and Open Food Facts, plus your own past foods. Tap one, choose an amount (grams, ounces or servings), then log it.</li>
+  <li><strong>Search:</strong> type a food or brand and tap Search. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
   <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
   <li><strong>Add manually</strong> and the <strong>protein builder</strong> are folded under the search box.</li>
@@ -990,8 +990,12 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.2.4';
+    const APP_VERSION = '3.3.0';
     const CHANGELOG = [
+      { v: '3.3.0', d: '2026-12-10', items: [
+        'Food search now combines USDA whole foods, USDA branded foods, Open Food Facts and (optionally) Edamam',
+        'Standard serving sizes: pick "1 medium", "1 cup, chopped", "1 slice" and similar instead of only grams or ounces'
+      ]},
       { v: '3.2.4', d: '2026-12-10', items: [
         'Health data: new Run health check shows what Health Connect reports for every data type, switching a data type on now connects automatically, and an empty result explains what to check'
       ]},
@@ -2078,18 +2082,6 @@
     }
     const USDA_IDS = { cals: [1008, '208'], pro: [1003, '203'], carb: [1005, '205'], fat: [1004, '204'], fib: [1079, '291'],
       sugar: [2000, '269'], sodium: [1093, '307'], iron: [1089, '303'], calcium: [1087, '301'], b12: [1178, '418'] };
-    function usdaToFood(f) {
-      const per = {};
-      (f.foodNutrients || []).forEach(n => {
-        Object.keys(USDA_IDS).forEach(k => {
-          const [id, num] = USDA_IDS[k];
-          if ((n.nutrientId === id || String(n.nutrientNumber) === num) && per[k] == null) per[k] = Number(n.value) || 0;
-        });
-      });
-      if (per.cals == null) return null;
-      NUTR_KEYS.forEach(k => { if (per[k] == null) per[k] = 0; });
-      return { name: titleCase(f.description).slice(0, 100), brand: '', source: 'USDA', per100: per, servingG: null, servingText: '' };
-    }
 
     let foodResults = [];
     function buildRecents() {
@@ -2105,26 +2097,6 @@
       return buildRecents().filter(e => String(e.tpl.name).toLowerCase().includes(lq)).slice(0, 5)
         .map(e => ({ name: e.tpl.name, brand: '', source: 'Your foods', perServing: nutrOf(e.tpl), servingG: null }));
     }
-    async function searchFoods() {
-      const q = $('food-search').value.trim(), st = $('food-search-status');
-      if (q.length < 2) { st.textContent = 'Type at least 2 letters.'; return; }
-      const local = localFoodMatches(q);
-      if (!navigator.onLine) { foodResults = local; st.textContent = local.length ? 'Offline — showing your own foods only.' : 'Offline — online search is unavailable.'; renderFoodResults(); return; }
-      st.textContent = 'Searching…'; $('food-search-results').innerHTML = '';
-      const enc = encodeURIComponent(q), key = encodeURIComponent(CFG.USDA_API_KEY || 'DEMO_KEY');
-      const [usda, off] = await Promise.allSettled([
-        fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=12&dataType=Foundation,SR%20Legacy&api_key=${key}`),
-        fetchJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=15&fields=${OFF_FIELDS}`)
-      ]);
-      const res = [...local];
-      if (usda.status === 'fulfilled') (usda.value.foods || []).forEach(f => { const x = usdaToFood(f); if (x) res.push(x); });
-      if (off.status === 'fulfilled') (off.value.products || []).forEach(p => { const x = offToFood(p); if (x) res.push(x); });
-      foodResults = res;
-      const failed = [usda, off].filter(x => x.status === 'rejected').length;
-      st.textContent = res.length ? `${res.length} result${res.length === 1 ? '' : 's'}${failed ? ' (one source was unavailable)' : ''}. Tap a food to set the portion.`
-        : (failed === 2 ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.');
-      renderFoodResults();
-    }
     function renderFoodResults() {
       $('food-search-results').innerHTML = foodResults.slice(0, 40).map((f, i) => {
         const line = f.per100 ? `${Math.round(f.per100.cals)} kcal • ${r1(f.per100.pro)}g P per 100 g` : `${Math.round(f.perServing.cals)} kcal • ${r1(f.perServing.pro)}g P per serving`;
@@ -2134,41 +2106,6 @@
     function openFoodResult(i) { if (foodResults[i]) openFoodModal(foodResults[i]); }
 
     // ---------------- 4. Portion / serving-size adjuster ----------------
-    function openFoodModal(food, ctx) {
-      stopScanner(); modalFood = food; modalCtx = ctx || { mode: 'log' };
-      const edit = modalCtx.mode === 'edit';
-      let units, qty = 1;
-      if (food.per100) {
-        const sv = food.servingG ? `<option value="serving">serving (${esc(food.servingText || food.servingG + ' g')})</option>` : '';
-        units = sv + '<option value="g">grams</option><option value="oz">ounces</option>';
-        qty = food.servingG ? 1 : 100;
-      } else units = `<option value="serving">${edit ? '× current portion' : '× servings'}</option>`;
-      showModal(`<h3 style="margin-bottom:2px;">${esc(food.baseName || food.name)}</h3>
-        <div class="item-meta" style="margin-bottom:10px;">${food.brand ? esc(food.brand) + ' • ' : ''}${esc(food.source || '')}</div>
-        <div class="row-2"><div><label>Amount</label><input type="number" id="fm-qty" value="${qty}" min="0" step="any" oninput="fmPreview()" /></div>
-          <div><label>Unit</label><select id="fm-unit" onchange="fmPreview()">${units}</select></div></div>
-        ${edit ? '' : `<div style="margin-top:8px;"><label>Add to</label><select id="fm-cat">${catOptions($('meal-cat').value)}</select></div>`}
-        <div id="fm-preview" class="sub-box" style="margin-top:10px;"></div>
-        <div class="row-2"><button type="button" class="add-btn" onclick="fmSubmit()">${edit ? 'Update' : '+ Log Food'}</button>
-          ${edit ? '<button type="button" class="danger-btn" onclick="fmDelete()">Delete</button>' : '<button type="button" class="btn-ghost" style="padding:12px;" onclick="fmSavePreset()">Save as preset</button>'}</div>
-        ${edit ? '' : '<button type="button" style="margin-top:8px;" onclick="closeModal()">Cancel</button>'}`);
-      fmPreview();
-    }
-    function fmCompute() {
-      const f = modalFood, qty = Math.max(0, Number($('fm-qty').value) || 0), unit = $('fm-unit').value;
-      let nutr, label;
-      if (f.per100) {
-        const g = unit === 'g' ? qty : unit === 'oz' ? qty * 28.3495 : qty * (f.servingG || 100);
-        nutr = scaleNutr(f.per100, g / 100);
-        const amt = unit === 'g' ? `${qty} g` : unit === 'oz' ? `${qty} oz` : `${qty}× ${f.servingText || (f.servingG + ' g')}`;
-        label = `${f.name} (${amt})`;
-      } else {
-        nutr = scaleNutr(f.perServing, qty);
-        const base = f.baseName || f.name, total = r2(qty * (f.cum || 1));
-        label = total === 1 ? base : `${base} ×${total}`;
-      }
-      return { nutr, label: label.slice(0, 120), qty };
-    }
     function fmPreview() {
       if (!modalFood || !$('fm-preview')) return;
       const { nutr } = fmCompute();
@@ -3624,7 +3561,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     }
     function usdaBrandedToFood(f) {
       const base = usdaToFood(f); if (!base) return null;
-      base.brand = String(f.brandName || f.brandOwner || '').slice(0, 40); base.source = 'USDA Branded';
+      base.brand = String(f.brandName || f.brandOwner || '').slice(0, 40); base.source = 'USDA Branded'; base.fdcId = null;     // branded foods carry their own serving size
       const sz = Number(f.servingSize), unit = String(f.servingSizeUnit || '').toLowerCase();
       if (sz > 0 && /^(g|grm|gram|grams)$/.test(unit)) { base.servingG = sz; base.servingText = String(f.householdServingFullText || (sz + ' g')).slice(0, 30); }
       return base;
@@ -3709,6 +3646,149 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
         scanTimer = setInterval(async () => { try { const codes = await det.detect(v); if (codes.length) { stopScanner(); lookupBarcode(codes[0].rawValue); } } catch (e) { /* keep scanning */ } }, 350);
       } catch (e) { msg.textContent = 'Couldn’t open the camera (' + (e.name || 'error') + '). Allow camera access, or type the digits below.'; }
+    }
+
+    // ====================================================================
+    // v3.3 — more food databases + standard serving sizes ("1 medium", "1 cup, chopped") instead of only grams/oz
+    // Sources: USDA whole foods (with household measures) · USDA branded · Open Food Facts · Edamam (optional, needs free keys)
+    // ====================================================================
+    const usdaKey = () => encodeURIComponent(CFG.USDA_API_KEY || 'DEMO_KEY');
+    const edamamKeys = () => (CFG.EDAMAM_APP_ID && CFG.EDAMAM_APP_KEY) ? { id: CFG.EDAMAM_APP_ID, key: CFG.EDAMAM_APP_KEY } : null;
+    const PORTION_CACHE = 'fse2:portions';
+
+    function usdaToFood(f) {
+      const per = {};
+      (f.foodNutrients || []).forEach(n => {
+        Object.keys(USDA_IDS).forEach(k => {
+          const [id, num] = USDA_IDS[k];
+          if ((n.nutrientId === id || String(n.nutrientNumber) === num) && per[k] == null) per[k] = Number(n.value) || 0;
+        });
+      });
+      if (per.cals == null) return null;
+      NUTR_KEYS.forEach(k => { if (per[k] == null) per[k] = 0; });
+      return { name: titleCase(f.description).slice(0, 100), brand: '', source: 'USDA', per100: per, servingG: null, servingText: '', fdcId: f.fdcId || null };
+    }
+
+    // --- household measures from a USDA food record ---
+    function normalizeUsdaPortions(j) {
+      const out = [], seen = new Set();
+      ((j && j.foodPortions) || []).slice().sort((a, b) => (a.sequenceNumber || 99) - (b.sequenceNumber || 99)).forEach(p => {
+        const gw = Number(p.gramWeight), amt = Number(p.amount) || 1; if (!(gw > 0)) return;
+        let desc = String(p.portionDescription || '').trim();
+        const mu = p.measureUnit && String(p.measureUnit.name || '').toLowerCase();
+        if (!desc || /quantity not specified/i.test(desc)) desc = [mu && mu !== 'undetermined' ? mu : '', String(p.modifier || '').trim()].filter(Boolean).join(', ');
+        desc = desc.replace(/^[\d./\s]+(?=[a-zA-Z])/, '').trim();                  // the amount box supplies the number, so drop the leading "1 "
+        if (!desc || /^\d+$/.test(desc) || /^undetermined$/i.test(desc)) return;
+        const key = desc.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+        out.push({ label: desc.slice(0, 40), grams: Math.round(gw / amt * 10) / 10 });
+      });
+      return out.slice(0, 8);
+    }
+    async function loadPortions(food) {
+      if (!food.fdcId || food.portions) return;
+      let cache = {}; try { cache = JSON.parse(localStorage.getItem(PORTION_CACHE) || '{}'); } catch (e) { cache = {}; }
+      let list = cache[food.fdcId];
+      if (!list) {
+        const j = await fetchJson(`https://api.nal.usda.gov/fdc/v1/food/${food.fdcId}?nutrients=208&api_key=${usdaKey()}`, 12000);
+        list = normalizeUsdaPortions(j); cache[food.fdcId] = list;
+        const ids = Object.keys(cache); if (ids.length > 300) ids.slice(0, ids.length - 300).forEach(k => delete cache[k]);
+        try { localStorage.setItem(PORTION_CACHE, JSON.stringify(cache)); } catch (e) { /* storage full: fine */ }
+      }
+      food.portions = list;
+    }
+
+    // --- Edamam (optional) ---
+    function edamamToFood(h) {
+      const f = h && h.food, n = (f && f.nutrients) || {}; if (!f || !f.label || n.ENERC_KCAL == null) return null;
+      const portions = [], seen = new Set(), add = (label, grams) => { const k = label.toLowerCase(); if (grams > 0 && !seen.has(k)) { seen.add(k); portions.push({ label: k.slice(0, 40), grams: Math.round(grams * 10) / 10 }); } };
+      (h.measures || []).forEach(m => {
+        if (/^(gram|ounce|pound|kilogram)$/i.test(m.label || '')) return;
+        add(String(m.label || ''), Number(m.weight));
+        (m.qualified || []).forEach(q => (q.qualifiers || []).forEach(ql => add(`${m.label}, ${ql.label}`, Number(q.weight))));
+      });
+      return { name: String(f.label).slice(0, 100), brand: String(f.brand || '').slice(0, 40), source: 'Edamam',
+        per100: { cals: n.ENERC_KCAL, pro: n.PROCNT || 0, carb: n.CHOCDF || 0, fat: n.FAT || 0, fib: n.FIBTG || 0, sugar: 0, sodium: 0, iron: 0, calcium: 0, b12: 0 }, servingG: null, servingText: '', portions: portions.slice(0, 8) };
+    }
+
+    // --- search across every source at once ---
+    async function searchFoods() {
+      const q = $('food-search').value.trim(), st = $('food-search-status');
+      if (q.length < 2) { st.textContent = 'Type at least 2 letters.'; return; }
+      const local = localFoodMatches(q);
+      if (!navigator.onLine) { foodResults = local; st.textContent = local.length ? 'Offline — showing your own foods only.' : 'Offline — online search is unavailable.'; renderFoodResults(); return; }
+      st.textContent = 'Searching…'; $('food-search-results').innerHTML = '';
+      const enc = encodeURIComponent(q), ed = edamamKeys();
+      const jobs = [
+        ['USDA', fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=10&dataType=Foundation,SR%20Legacy&api_key=${usdaKey()}`)],
+        ['USDA brands', fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=8&dataType=Branded&api_key=${usdaKey()}`)],
+        ['Open Food Facts', fetchJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=10&fields=${OFF_FIELDS}`)]
+      ];
+      if (ed) jobs.push(['Edamam', fetchJson(`https://api.edamam.com/api/food-database/v2/parser?app_id=${encodeURIComponent(ed.id)}&app_key=${encodeURIComponent(ed.key)}&ingr=${enc}&nutrition-type=logging`)]);
+      const settled = await Promise.allSettled(jobs.map(j => j[1])), by = {}, failed = [];
+      settled.forEach((r, i) => { if (r.status === 'fulfilled') by[jobs[i][0]] = r.value; else failed.push({ name: jobs[i][0], why: String((r.reason && r.reason.message) || r.reason) }); });
+      const res = [...local];
+      ((by.USDA && by.USDA.foods) || []).forEach(f => { const x = usdaToFood(f); if (x) res.push(x); });
+      ((by.Edamam && by.Edamam.hints) || []).slice(0, 6).forEach(h => { const x = edamamToFood(h); if (x) res.push(x); });
+      ((by['USDA brands'] && by['USDA brands'].foods) || []).forEach(f => { const x = usdaBrandedToFood(f); if (x) res.push(x); });
+      ((by['Open Food Facts'] && by['Open Food Facts'].products) || []).forEach(p => { const x = offToFood(p); if (x) res.push(x); });
+      foodResults = res;
+      const limited = failed.some(f => /429/.test(f.why) && /USDA/.test(f.name));
+      st.textContent = (res.length ? `${res.length} result${res.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.'))
+        + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
+        + (limited ? ' The shared USDA test key is rate-limited; add your own free key in config.js.' : '') + (by.Edamam && (by.Edamam.hints || []).length ? ' Includes data from Edamam.' : '');
+      renderFoodResults();
+    }
+
+    // --- portion picker: standard serving sizes first, grams/ounces always available ---
+    function foodUnits(food, edit) {
+      if (!food.per100) return { opts: [{ v: 'serving', label: edit ? '× current portion' : '× servings' }], unit: 'serving', qty: 1 };
+      const opts = [];
+      if (food.servingG) opts.push({ v: 'serving', label: `serving (${food.servingText || food.servingG + ' g'})` });
+      (food.portions || []).forEach((p, i) => opts.push({ v: 'p' + i, label: `${p.label} (${Math.round(p.grams)} g)` }));
+      opts.push({ v: 'g', label: 'grams' }, { v: 'oz', label: 'ounces' });
+      return { opts, unit: opts[0].v, qty: opts[0].v === 'g' ? 100 : 1 };
+    }
+    const unitOptionsHtml = (opts, sel) => opts.map(o => `<option value="${esc(o.v)}" ${o.v === sel ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+    function fmTouch() { if (modalCtx) modalCtx.touched = true; }
+    function openFoodModal(food, ctx) {
+      stopScanner(); modalFood = food; modalCtx = ctx || { mode: 'log' }; modalCtx.touched = false;
+      const edit = modalCtx.mode === 'edit', u = foodUnits(food, edit), wantsPortions = !!(food.per100 && food.fdcId && !food.portions);
+      showModal(`<h3 style="margin-bottom:2px;">${esc(food.baseName || food.name)}</h3>
+        <div class="item-meta" style="margin-bottom:10px;">${food.brand ? esc(food.brand) + ' • ' : ''}${esc(food.source || '')}</div>
+        <div class="row-2"><div><label>Amount</label><input type="number" id="fm-qty" value="${u.qty}" min="0" step="any" oninput="fmTouch(); fmPreview()" /></div>
+          <div><label>Serving size</label><select id="fm-unit" onchange="fmTouch(); fmPreview()">${unitOptionsHtml(u.opts, u.unit)}</select></div></div>
+        <div id="fm-portion-hint" class="item-meta" style="min-height:1.2em;">${wantsPortions ? 'Loading standard serving sizes…' : ''}</div>
+        ${edit ? '' : `<div><label>Add to</label><select id="fm-cat">${catOptions($('meal-cat').value)}</select></div>`}
+        <div id="fm-preview" class="sub-box" style="margin-top:4px;"></div>
+        <div class="row-2"><button type="button" class="add-btn" onclick="fmSubmit()">${edit ? 'Update' : '+ Log Food'}</button>
+          ${edit ? '<button type="button" class="danger-btn" onclick="fmDelete()">Delete</button>' : '<button type="button" class="btn-ghost" style="padding:12px;" onclick="fmSavePreset()">Save as preset</button>'}</div>
+        ${edit ? '' : '<button type="button" style="margin-top:8px;" onclick="closeModal()">Cancel</button>'}`);
+      fmPreview();
+      if (wantsPortions) loadPortions(food).then(() => {
+        if (modalFood !== food || !$('fm-unit')) return;
+        const cur = $('fm-unit').value, qty = $('fm-qty').value, touched = modalCtx && modalCtx.touched, nu = foodUnits(food, edit);
+        $('fm-unit').innerHTML = unitOptionsHtml(nu.opts, touched ? cur : nu.unit);
+        if (!touched) $('fm-qty').value = nu.qty; else $('fm-qty').value = qty;                       // never fight the user's own edits
+        $('fm-portion-hint').textContent = (food.portions || []).length ? '' : 'No standard serving sizes listed for this food — use grams or ounces.';
+        fmPreview();
+      }).catch(() => { if ($('fm-portion-hint')) $('fm-portion-hint').textContent = 'Couldn’t load standard serving sizes — use grams or ounces.'; });
+    }
+    function fmCompute() {
+      const f = modalFood, qty = Math.max(0, Number($('fm-qty').value) || 0), unit = $('fm-unit').value;
+      let nutr, label;
+      if (f.per100) {
+        let g, amt;
+        if (unit === 'g') { g = qty; amt = `${qty} g`; }
+        else if (unit === 'oz') { g = qty * 28.3495; amt = `${qty} oz`; }
+        else if (unit === 'serving') { g = qty * (f.servingG || 100); amt = `${qty}× ${f.servingText || (f.servingG + ' g')}`; }
+        else { const p = (f.portions || [])[Number(String(unit).slice(1))] || { label: 'serving', grams: 100 }; g = qty * p.grams; amt = `${qty} × ${p.label}`; }
+        nutr = scaleNutr(f.per100, g / 100); label = `${f.name} (${amt})`;
+      } else {
+        nutr = scaleNutr(f.perServing, qty);
+        const base = f.baseName || f.name, total = r2(qty * (f.cum || 1));
+        label = total === 1 ? base : `${base} ×${total}`;
+      }
+      return { nutr, label: label.slice(0, 120), qty };
     }
 
     // ---------------- Boot ----------------
