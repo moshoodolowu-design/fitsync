@@ -990,8 +990,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.3.0';
+    const APP_VERSION = '3.3.1';
     const CHANGELOG = [
+      { v: '3.3.1', d: '2026-12-10', items: [
+        'Health check now shows each app’s package name, a 30-day look-back, the newest record per type, and recognises Samsung Health under all its package names'
+      ]},
       { v: '3.3.0', d: '2026-12-10', items: [
         'Food search now combines USDA whole foods, USDA branded foods, Open Food Facts and (optionally) Edamam',
         'Standard serving sizes: pick "1 medium", "1 cup, chopped", "1 slice" and similar instead of only grams or ounces'
@@ -3219,7 +3222,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     };
     const SRC_NAMES = { 'com.sec.android.app.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit', 'com.fitbit.FitbitMobile': 'Fitbit',
       'com.garmin.android.apps.connectmobile': 'Garmin Connect', 'com.google.android.apps.healthdata': 'Health Connect', 'com.ouraring.oura': 'Oura', 'com.withings.wiscale2': 'Withings', 'com.huami.watch.hmwatch': 'Zepp' };
-    const srcLabel = s => (s && SRC_NAMES[s.sourceId]) || (s && s.sourceName) || (s && s.sourceId) || 'Unknown app';
+    const srcLabel = s => { const id = (s && s.sourceId) || ''; return SRC_NAMES[id] || (/shealth|samsung/i.test(id) ? 'Samsung Health' : '') || (s && s.sourceName) || id || 'Unknown app'; };
     const localDay = iso => new Date(iso).toLocaleDateString('en-CA');
     const HP = () => nativePlugin('Health');
     const enabledCats = () => Object.keys(HEALTH_CATS).filter(k => healthCfg.cats[k]);
@@ -3428,18 +3431,24 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       let granted = new Set();
       try { granted = await healthAuth(H, all, false); L.push('Allowed for FitSync: ' + (granted.size ? [...granted].join(', ') : 'NONE'), 'Not allowed: ' + (all.filter(t => !granted.has(t)).join(', ') || 'none')); }
       catch (e) { L.push('Permission check ERROR — ' + errText(e)); }
-      const start = new Date(); start.setDate(start.getDate() - 13); start.setHours(0, 0, 0, 0); const range = { startDate: start.toISOString(), endDate: new Date().toISOString() };
+      const start = new Date(); start.setDate(start.getDate() - 29); start.setHours(0, 0, 0, 0); const range = { startDate: start.toISOString(), endDate: new Date().toISOString() };
       const probe = async (label, fn) => { try { L.push(`${label}: ${await fn()}`); } catch (e) { L.push(`${label}: ERROR — ${errText(e)}`); } };
-      L.push('— Last 14 days —');
+      L.push('— Last 30 days (the most Health Connect allows apps to read back) —');
       if (granted.has('steps')) {
         await probe('Steps (Health Connect merged)', async () => { const r = await H.queryAggregated({ dataType: 'steps', ...range, bucket: 'day', aggregation: 'sum' }); const s = (r && r.samples) || []; const t = s.filter(x => localDay(x.startDate) === todayStr()).reduce((a, x) => a + (Number(x.value) || 0), 0); return `${s.length} day(s) with data · today ${Math.round(t).toLocaleString()}`; });
-        await probe('Steps by app, today', async () => { const a = new Date(); a.setHours(0, 0, 0, 0); const r = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: new Date().toISOString(), limit: 20000 }); const by = {}; ((r && r.samples) || []).forEach(x => { const k = srcLabel(x); by[k] = (by[k] || 0) + (Number(x.value) || 0); }); return Object.keys(by).length ? Object.keys(by).map(k => `${k} ${Math.round(by[k]).toLocaleString()}`).join(' · ') : 'no records'; });
+        await probe('Steps by app, today', async () => { const a = new Date(); a.setHours(0, 0, 0, 0); const r = await H.readSamples({ dataType: 'steps', startDate: a.toISOString(), endDate: new Date().toISOString(), limit: 20000 }); const by = {}; ((r && r.samples) || []).forEach(x => { const k = srcLabel(x); by[k] = (by[k] || 0) + (Number(x.value) || 0); }); const ids = {}; ((r && r.samples) || []).forEach(x => { ids[srcLabel(x)] = x.sourceId || '?'; }); return Object.keys(by).length ? Object.keys(by).map(k => `${k} ${Math.round(by[k]).toLocaleString()} [${ids[k]}]`).join(' · ') : 'no records'; });
       } else L.push('Steps: not allowed');
-      const count = async (type, extra = {}) => { const r = await H.readSamples({ dataType: type, ...range, limit: 200, ...extra }); const s = (r && r.samples) || []; const apps = [...new Set(s.map(srcLabel))].join(', '); return `${s.length} record(s)${apps ? ' from ' + apps : ''}`; };
+      const count = async (type, extra = {}) => {
+        const r = await H.readSamples({ dataType: type, ...range, limit: 500, ...extra }); const s = (r && r.samples) || [];
+        const by = {}; s.forEach(x => { const k = `${srcLabel(x)} [${x.sourceId || '?'}]`; by[k] = (by[k] || 0) + 1; });
+        const newest = s.map(x => String(x.endDate || x.startDate)).sort().pop();
+        return `${s.length} record(s)${s.length ? ' — ' + Object.keys(by).map(k => `${k} ×${by[k]}`).join(', ') + ' · newest ' + localDay(newest) : ''}`;
+      };
       for (const [label, type] of [['Sleep', 'sleep'], ['Resting heart rate', 'restingHeartRate'], ['Heart rate', 'heartRate'], ['Weight', 'weight'], ['Body fat', 'bodyFat'], ['Blood oxygen', 'oxygenSaturation'], ['HRV', 'heartRateVariability'], ['Blood pressure', 'bloodPressure']]) {
         if (granted.has(type)) await probe(label, () => count(type)); else L.push(`${label}: not allowed`);
       }
       if (granted.has('workouts')) await probe('Exercise sessions', async () => { const r = await H.queryWorkouts(range); const w = (r && r.workouts) || []; return `${w.length} session(s)${w.length ? ' from ' + [...new Set(w.map(srcLabel))].join(', ') : ''}`; }); else L.push('Exercise sessions: not allowed');
+      L.push('', 'To double-check by hand: open the Health Connect app → Data and access → pick the type (for example Sleep) and see which apps are listed and whether any records show. Records shown there but 0 above would mean FitSync can’t read them; none shown there means Samsung Health isn’t sending that type.');
       L.push('', 'Reading guide: “not allowed” → switch it on under What to sync and approve the prompt, or Manage in Health Connect. “0 records” while allowed → the data isn’t reaching Health Connect: in Samsung Health → Settings → Health Connect switch that type on, open Samsung Health, then run this again.');
       showHealthReport(L.join('\n'));
     }
