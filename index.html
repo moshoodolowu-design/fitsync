@@ -338,6 +338,22 @@
 
     .seg.scroll .seg-btn { padding: 8px 9px; font-size: .8rem; }
 
+    /* ============ v3.4: meal photo review ============ */
+    #sheet-food .searchbar { grid-template-columns: 1fr auto auto auto; gap: 6px; }
+    .pthumb { width: 100%; max-height: 190px; object-fit: cover; border-radius: 14px; border: 1px solid var(--border); }
+    .pwrap { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: start; } .pwrap .pthumb { width: 84px; height: 84px; max-height: none; }
+    .pitem { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: grid; gap: 8px; } .pitem.off { opacity: .5; }
+    .ptop { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; } .ptop input[type=checkbox] { width: 20px; height: 20px; } .pname { font-weight: 700; padding: 8px 10px; }
+    .pgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .pf { font-size: .68rem; color: var(--muted); display: grid; gap: 2px; margin: 0; font-weight: 600; } .pf input { padding: 8px 4px; font-size: .9rem; text-align: center; min-width: 0; }
+    .pchips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pchip { background: var(--surface2); border: 1px solid var(--border); border-radius: 99px; padding: 5px 11px; font-size: .78rem; font-weight: 700; width: auto; min-height: 30px; color: var(--text); }
+    .pchip.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .ptotal { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 2px; font-size: .85rem; flex-wrap: wrap; } .ptotal b { font-size: .95rem; }
+    .conf { font-size: .66rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+    .conf-high { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); } .conf-medium { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); } .conf-low { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+    #photo-items { display: grid; gap: 8px; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -770,6 +786,7 @@
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
   <li><strong>Search:</strong> type a food or brand and tap Search. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
+  <li><strong>Snap a meal:</strong> tap the camera icon next to the barcode icon, take or choose a photo, and an AI lists the foods it sees with estimated portions and calories. Fix any name or number, tap ½× / 1½× / 2× to adjust a portion, untick anything you didn’t eat, then log. It’s an estimate and can be off by 20–30% or more. Photos need an account and a one-time setup (see PHOTO-SETUP; there’s a free option using Google Gemini), they’re sent to an AI service and are never saved by FitSync, and each person has a daily limit.</li>
   <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
   <li><strong>Add manually</strong> and the <strong>protein builder</strong> are folded under the search box.</li>
@@ -872,6 +889,8 @@
       <input type="search" id="food-search" placeholder="Search foods or brands" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFoods();}" />
       <button type="button" class="btn-primary btn-small" onclick="searchFoods()">Search</button>
       <button type="button" class="icon-btn filled" onclick="openScanner()" aria-label="Scan barcode"><svg class="ic"><use href="#i-scan"/></svg></button>
+      <button type="button" class="icon-btn filled" onclick="openMealPhoto()" aria-label="Estimate calories from a photo"><svg class="ic"><use href="#i-camera"/></svg></button>
+      <input type="file" id="meal-photo" accept="image/*" hidden onchange="mealPhotoChosen(event)" />
     </div>
     <div id="food-search-status" class="item-meta" style="margin-top:-6px;"></div>
     <ul id="food-search-results" style="margin-top:-6px;"></ul>
@@ -990,8 +1009,14 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.3.1';
+    const APP_VERSION = '3.4.1';
     const CHANGELOG = [
+      { v: '3.4.1', d: '2026-12-12', items: [
+        'Photo logging can now use Google Gemini’s free tier (or Anthropic Claude); failed analyses no longer use up your daily allowance'
+      ]},
+      { v: '3.4.0', d: '2026-12-12', items: [
+        'Snap a meal: take or choose a photo and an AI estimates the foods, portions and calories; you review, adjust and log (needs an account and the one-time photo setup)'
+      ]},
       { v: '3.3.1', d: '2026-12-10', items: [
         'Health check now shows each app’s package name, a 30-day look-back, the newest record per type, and recognises Samsung Health under all its package names'
       ]},
@@ -3798,6 +3823,150 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         label = total === 1 ? base : `${base} ×${total}`;
       }
       return { nutr, label: label.slice(0, 120), qty };
+    }
+
+    // ====================================================================
+    // v3.4 — Meal photos: take or choose a photo, an AI estimates the foods and calories, you review and log.
+    // The photo goes to your own Supabase Edge Function ("food-photo"), which holds the AI key and enforces daily limits.
+    // FitSync never stores the photo.
+    // ====================================================================
+    const PHOTO_FN = 'food-photo', PHOTO_MULTS = [0.5, 1, 1.5, 2];
+    let photoJob = null;
+
+    function photoFriendlyError(status, body) {
+      const msg = body && body.message;
+      if (status === 404 && !(body && body.error)) return 'Photo logging isn’t set up on your server yet. Follow the PHOTO-SETUP guide (it takes about 10 minutes).';
+      if (status === 401) return msg || 'Your sign-in expired. Sign in again to use photo logging.';
+      if (status === 429) return msg || 'You’ve reached today’s photo limit. It resets tomorrow.';
+      if (status === 413 || status === 415) return msg || 'That photo couldn’t be used. Try another one.';
+      return msg || `Photo logging failed (error ${status}). Try again in a moment.`;
+    }
+    function photoNeedsAccount() {
+      showModal(`<h3 style="margin-bottom:4px;">Photo logging needs an account</h3>
+        <p class="item-meta" style="line-height:1.5;">Photo estimates run on a secure server tied to your account. That keeps the AI key private and limits how many photos each person can analyse per day. Sign in (it’s free) and try again.</p>
+        <button type="button" class="btn-primary" onclick="closeModal(); closeSheets(); switchTab('more'); openMore('account')">Go to sign in</button><button type="button" onclick="closeModal()">Not now</button>`);
+    }
+    function openMealPhoto() {
+      if (!sb || !uid) { photoNeedsAccount(); return; }
+      if (!localStorage.getItem('fse2:photoOK')) {
+        if (!confirm('Meal photos are sent securely to an AI service (Google Gemini or Anthropic Claude, depending on how your server is set up) to estimate what’s on your plate. FitSync doesn’t keep the photo. If your server uses Google’s free tier, Google may use photos to improve its products. Continue?')) return;
+        localStorage.setItem('fse2:photoOK', '1');
+      }
+      const inp = $('meal-photo'); inp.value = ''; inp.click();
+    }
+
+    // Shrink the photo before upload: faster, cheaper, and plenty of detail for food.
+    function prepareMealPhoto(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file), img = new Image();
+        img.onload = () => {
+          try {
+            const max = 1280, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            const dataUrl = c.toDataURL('image/jpeg', 0.82); URL.revokeObjectURL(url);
+            resolve({ b64: dataUrl.split(',')[1], preview: dataUrl });
+          } catch (e) { URL.revokeObjectURL(url); reject(e); }
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+        img.src = url;
+      });
+    }
+    async function mealPhotoChosen(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0]; if (!file) return;
+      photoJob = { b64: '', preview: '', items: [], notes: '', state: 'busy', error: '', credits: null, cat: $('meal-cat') ? $('meal-cat').value : 'Lunch', seq: 0 };
+      showModal('<h3>Preparing your photo…</h3>');
+      try { const p = await prepareMealPhoto(file); photoJob.b64 = p.b64; photoJob.preview = p.preview; }
+      catch (e) { photoJob.state = 'error'; photoJob.error = 'That photo couldn’t be read. Try a JPEG or PNG, or take a new one.'; renderPhotoModal(); return; }
+      analyzeMealPhoto('');
+    }
+
+    async function analyzeMealPhoto(hint) {
+      const job = photoJob; if (!job) return; const my = ++job.seq;
+      job.state = 'busy'; job.error = ''; job.hint = hint || ''; renderPhotoModal();
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 70000);
+      try {
+        const sess = await sb.auth.getSession(), tok = sess && sess.data && sess.data.session && sess.data.session.access_token;
+        if (!tok) throw Object.assign(new Error('auth'), { friendly: 'Your sign-in expired. Sign in again to use photo logging.' });
+        const res = await fetch(`${String(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/${PHOTO_FN}`, {
+          method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CFG.SUPABASE_ANON_KEY || '' },
+          body: JSON.stringify({ image: job.b64, mime: 'image/jpeg', hint: job.hint })
+        });
+        let body = null; try { body = await res.json(); } catch (e) { body = null; }
+        if (my !== job.seq || photoJob !== job) return;                                            // superseded or cancelled
+        if (!res.ok) { job.state = 'error'; job.error = photoFriendlyError(res.status, body); renderPhotoModal(); return; }
+        job.items = ((body && body.items) || []).map((i, n) => ({ id: n, on: true, mult: 1, name: String(i.name || 'Food'), portion: String(i.portion || ''), confidence: i.confidence || 'medium',
+          grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0,
+          base: { grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0 } }));
+        job.notes = String((body && body.notes) || ''); job.credits = (body && body.credits) || null; job.provider = (body && body.provider) || ''; job.state = job.items.length ? 'results' : 'empty'; renderPhotoModal();
+      } catch (e) {
+        if (my !== job.seq || photoJob !== job) return;
+        job.state = 'error';
+        job.error = e && e.friendly ? e.friendly : (e && e.name === 'AbortError') ? 'The analysis took too long. Try again.' : (navigator.onLine === false ? 'You’re offline. Photo logging needs a connection.' : 'Couldn’t reach the server. Check your connection and try again.');
+        renderPhotoModal();
+      } finally { clearTimeout(timer); }
+    }
+    function cancelMealPhoto() { photoJob = null; closeModal(); }
+
+    // ---------------- review screen ----------------
+    const confBadge = c => `<span class="conf conf-${esc(c)}">${c === 'high' ? 'Confident' : c === 'low' ? 'Rough guess' : 'Estimate'}</span>`;
+    function renderPhotoModal() {
+      const j = photoJob; if (!j) return;
+      const thumb = j.preview ? `<img class="pthumb" src="${j.preview}" alt="Your meal photo" />` : '';
+      if (j.state === 'busy') { showModal(`<h3>Looking at your meal…</h3>${thumb}<div class="item-meta center" style="padding:6px 0;">Estimating foods and portions. This usually takes a few seconds.</div><button type="button" onclick="cancelMealPhoto()">Cancel</button>`); return; }
+      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${j.b64 ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<button type="button" class="btn-ghost" onclick="$(\'meal-photo\').value=\'\'; $(\'meal-photo\').click()">Choose a different photo</button><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || 'I couldn’t see any food or drink in this photo.')}</div>${hintBox(j)}<button type="button" class="btn-ghost" onclick="$(\'meal-photo\').value=\'\'; $(\'meal-photo\').click()">Choose a different photo</button><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      showModal(`<h3 style="margin-bottom:2px;">Here’s what I see</h3>
+        <div class="pwrap">${thumb}<div class="item-meta" style="line-height:1.4;">${esc(j.notes) || 'Check the portions and adjust anything that looks off.'}</div></div>
+        <div class="notice" style="margin:2px 0;">Photo estimates can be off by 20–30% or more. Check the portions, then log.</div>
+        ${j.provider === 'gemini' ? '<div class="item-meta" style="line-height:1.4;">Analysed by Google Gemini. On Google’s free tier, Google may use this photo to improve its products.</div>' : ''}
+        <div id="photo-items">${j.items.map(photoItemHtml).join('')}</div>
+        <div class="ptotal"><span>Total (<span id="photo-count">0</span> selected)</span><b id="photo-total"></b></div>
+        <div class="row-2"><div><label>Add to</label><select id="photo-cat">${catOptions(j.cat)}</select></div><div><label>&nbsp;</label><button type="button" class="add-btn" id="photo-log" onclick="logPhotoItems()">Log selected</button></div></div>
+        ${hintBox(j)}
+        <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} photo estimates used today` : ''}</div>
+        <button type="button" onclick="cancelMealPhoto()">Cancel</button>`);
+      photoTotals();
+    }
+    const hintBox = j => `<div class="sub-box"><label>Not quite right? Tell me what it is</label><div class="searchbar" style="grid-template-columns:1fr auto;"><input type="text" id="photo-hint" maxlength="200" value="${esc(j.hint || '')}" placeholder="e.g. cauliflower rice, not white rice" /><button type="button" class="btn-primary btn-small" onclick="analyzeMealPhoto($('photo-hint').value)">Re-check</button></div></div>`;
+    function photoItemHtml(it, i) {
+      const chips = PHOTO_MULTS.map(m => `<button type="button" class="pchip ${it.mult === m ? 'on' : ''}" onclick="photoScale(${i}, ${m})">${m === 0.5 ? '½×' : m === 1.5 ? '1½×' : m + '×'}</button>`).join('');
+      const field = (k, label, step) => `<label class="pf">${label}<input type="number" inputmode="decimal" min="0" step="${step}" id="pf-${i}-${k}" value="${it[k]}" oninput="photoEdit(${i}, '${k}', this.value)" /></label>`;
+      return `<div class="pitem ${it.on ? '' : 'off'}" id="pitem-${i}">
+        <div class="ptop"><input type="checkbox" ${it.on ? 'checked' : ''} onchange="photoToggle(${i}, this.checked)" aria-label="Include ${esc(it.name)}" /><input type="text" class="pname" maxlength="80" value="${esc(it.name)}" oninput="photoEdit(${i}, 'name', this.value)" aria-label="Food name" />${confBadge(it.confidence)}</div>
+        <div class="item-meta" id="pportion-${i}">${esc(it.portion)}</div>
+        <div class="pgrid">${field('calories', 'kcal', 1)}${field('protein_g', 'Protein g', 0.1)}${field('carbs_g', 'Carbs g', 0.1)}${field('fat_g', 'Fat g', 0.1)}</div>
+        <div class="pchips"><span class="item-meta">Portion</span>${chips}</div></div>`;
+    }
+    function photoTotals() {
+      const j = photoJob; if (!j) return; const on = j.items.filter(i => i.on), kcal = on.reduce((s, i) => s + (i.calories || 0), 0), p = on.reduce((s, i) => s + (i.protein_g || 0), 0), c = on.reduce((s, i) => s + (i.carbs_g || 0), 0), f = on.reduce((s, i) => s + (i.fat_g || 0), 0);
+      const t = $('photo-total'); if (t) t.textContent = `${Math.round(kcal)} kcal · P ${Math.round(p)} · C ${Math.round(c)} · F ${Math.round(f)}`;
+      const n = $('photo-count'); if (n) n.textContent = on.length; const b = $('photo-log'); if (b) { b.disabled = !on.length; b.textContent = on.length ? `Log ${on.length} food${on.length === 1 ? '' : 's'}` : 'Select a food'; }
+    }
+    function photoToggle(i, on) { const it = photoJob && photoJob.items[i]; if (!it) return; it.on = !!on; const el = $('pitem-' + i); if (el) el.classList.toggle('off', !on); photoTotals(); }
+    function photoEdit(i, k, v) {
+      const it = photoJob && photoJob.items[i]; if (!it) return;
+      if (k === 'name') { it.name = String(v).slice(0, 80); return; }
+      it[k] = Math.max(0, Number(v) || 0); it.mult = 0;                                           // a manual edit clears the portion chip
+      const el = $('pitem-' + i); if (el) el.querySelectorAll('.pchip').forEach(b => b.classList.remove('on')); photoTotals();
+    }
+    function photoScale(i, m) {
+      const it = photoJob && photoJob.items[i]; if (!it) return; it.mult = m;
+      ['grams', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'].forEach(k => { it[k] = Math.round(it.base[k] * m * 10) / 10; });
+      ['calories', 'protein_g', 'carbs_g', 'fat_g'].forEach(k => { const f = $(`pf-${i}-${k}`); if (f) f.value = k === 'calories' ? Math.round(it[k]) : it[k]; });
+      const el = $('pitem-' + i); if (el) el.querySelectorAll('.pchip').forEach((b, n) => b.classList.toggle('on', PHOTO_MULTS[n] === m));
+      const pp = $('pportion-' + i); if (pp) pp.textContent = m === 1 ? it.portion : `${it.portion} × ${m}`; photoTotals();
+    }
+    function logPhotoItems() {
+      const j = photoJob; if (!j) return; const chosen = j.items.filter(i => i.on); if (!chosen.length) return toast('Select at least one food');
+      const cat = ($('photo-cat') || {}).value || j.cat, d = dateInput.value;
+      chosen.forEach(it => {
+        const m = { id: uuid(), date: d, cat, name: (it.name + (it.portion && it.mult !== 0 ? ` (${it.mult && it.mult !== 1 ? it.portion + ' × ' + it.mult : it.portion})` : '')).slice(0, 120) };
+        NUTR_KEYS.forEach(k => { m[k] = 0; });
+        m.cals = Math.round(it.calories); m.pro = r1(it.protein_g); m.carb = r1(it.carbs_g); m.fat = r1(it.fat_g); m.fib = r1(it.fiber_g);
+        meals.push(m); queueMeal(m);
+      });
+      persist(); render(); photoJob = null; closeModal(); toast(`${chosen.length} food${chosen.length === 1 ? '' : 's'} logged from your photo`);
     }
 
     // ---------------- Boot ----------------
