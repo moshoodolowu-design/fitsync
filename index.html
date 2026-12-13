@@ -843,7 +843,7 @@
   <li><em>Reset to default</em> puts everything back. Your layout is saved on your account, so it follows you to other devices.</li></ul></div></details>
 
 <details class="help"><summary>Tracking weight, body fat &amp; measurements</summary><div class="help-body"><ul class="plain">
-  <li>Every metric has its own screen, so you can log just your weight (or just body fat, waist, resting heart rate or blood pressure) without touching anything else. Find them under <em>Progress → Body → Track</em>, in the <em>+</em> menu, or by tapping the Weight tile on Home.</li>
+  <li>Every metric has its own screen, so you can log just your weight (or just body fat, waist, resting heart rate, blood pressure, blood oxygen or temperature) without touching anything else. Find them under <em>Progress → Body → Track</em>, in the <em>+</em> menu, or by tapping the Weight tile on Home.</li>
   <li>Each screen shows your latest value, a trend chart (30 days, 90 days, 1 year or all), the 7- and 30-day change, and your history. Tap a history row to edit that day, or ✕ to remove an entry (Undo is offered).</li>
   <li>Values synced from a watch or scale are labelled <em>Synced</em>; anything you log yourself is never overwritten by a sync.</li>
   <li>The <em>Daily check-in</em> form is still there for logging several things at once. It only saves the fields you changed.</li></ul></div></details>
@@ -1085,8 +1085,12 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.8.0';
+    const APP_VERSION = '3.9.0';
     const CHANGELOG = [
+      { v: '3.9.0', d: '2026-12-16', items: [
+        'Blood oxygen, heart-rate variability, breathing rate, body temperature, VO₂ max and blood glucose are now full metrics: log them by hand or sync them, with a Home card, a trend chart, 7- and 30-day change and an editable history',
+        'Vitals are now saved once per day instead of only the latest reading, and every row on the Vitals tab opens its own screen'
+      ]},
       { v: '3.8.0', d: '2026-12-16', items: [
         'How-to videos play inside the exercise guide: add a free YouTube key to config.js and each exercise shows up to three tutorial videos (opened in YouTube on Android, played inline on the web)'
       ]},
@@ -3540,14 +3544,31 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
           if (b.bfHealth !== v) { b.bfHealth = v; touch(d); } });
       } catch (e) { /* body fat not shared */ }
     }
-    async function fetchVitals(H, win) {
-      const from = new Date(); from.setDate(from.getDate() - 7);
+    // One value per day (that day's latest reading) goes into the day's record, so every vital can be charted and logged like weight.
+    function applyDailyVital(key, d, s, touch) {
+      const m = METRICS[key]; if (!m) return; const b = getDayBio(d), unit = String(s.unit || '');
+      if (key === 'bp') {
+        const sys = Math.round(Number(s.systolic)), dia = Math.round(Number(s.diastolic)); if (!(sys >= m.min && sys <= m.max && dia >= m.min && dia < sys)) return;
+        if (!b.bpSys || Number(b.bpSys) === b.bpSysHealth) { if (String(b.bpSys) !== String(sys) || String(b.bpDia) !== String(dia)) { b.bpSys = String(sys); b.bpDia = String(dia); touch(d); } }
+        if (b.bpSysHealth !== sys || b.bpDiaHealth !== dia) { b.bpSysHealth = sys; b.bpDiaHealth = dia; touch(d); } return;
+      }
+      let v = Number(s.value); if (!isFinite(v)) return;
+      if (key === 'temp' && !/fahren|°f/i.test(unit)) v = v * 9 / 5 + 32;                    // the phone reports °C; the app logs °F
+      if (key === 'glucose' && /mmol/i.test(unit)) v = v * 18.016;                           // mmol/L → mg/dL
+      v = Number(trimNum(v, m.dp)); if (!(v >= m.min && v <= m.max)) return;
+      const hk = key + 'Health';
+      if (!b[key] || Number(b[key]) === b[hk]) { if (String(b[key]) !== String(v)) { b[key] = String(v); touch(d); } }          // a number you typed is never overwritten
+      if (b[hk] !== v) { b[hk] = v; touch(d); }
+    }
+    async function fetchVitals(H, win, touch, manual) {
+      const from = new Date(); from.setDate(from.getDate() - ((manual || !healthCfg.last) ? 30 : 7)); from.setHours(0, 0, 0, 0);
       const map = { oxygenSaturation: 'spo2', heartRateVariability: 'hrv', respiratoryRate: 'resp', bloodPressure: 'bp', bodyTemperature: 'temp', vo2Max: 'vo2', bloodGlucose: 'glucose' };
       for (const type of Object.keys(map)) {
         try {
-          const r = await H.readSamples({ dataType: type, startDate: from.toISOString(), endDate: win.endDate, limit: 20 });
-          const s = ((r && r.samples) || []).slice().sort((a, b) => String(b.endDate || b.startDate).localeCompare(String(a.endDate || a.startDate)))[0];
+          const r = await H.readSamples({ dataType: type, startDate: from.toISOString(), endDate: win.endDate, limit: 500 });
+          const list = ((r && r.samples) || []).slice().sort((a, b) => String(b.endDate || b.startDate).localeCompare(String(a.endDate || a.startDate))), s = list[0];
           if (s) vitals[map[type]] = { v: Number(s.value) || 0, unit: s.unit || '', sys: s.systolic, dia: s.diastolic, t: s.endDate || s.startDate, src: srcLabel(s) };
+          const done = new Set(); list.forEach(x => { const d = localDay(x.endDate || x.startDate); if (!done.has(d)) { done.add(d); applyDailyVital(map[type], d, x, touch); } });
         } catch (e) { /* this vital isn't shared or has no data */ }
       }
       save('vitals', vitals); queueState('vitals', vitals);
@@ -3615,7 +3636,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         if (cats.includes('workouts')) await run('Exercise', granted.has('workouts'), () => fetchWorkouts(H, win, report));
         if (cats.includes('heart')) await run('Heart rate', catGranted('heart', granted), () => fetchHeart(H, win, touch));
         if (cats.includes('body')) await run('Body', catGranted('body', granted), () => fetchBody(H, win, touch));
-        if (cats.includes('vitals')) await run('Vitals', catGranted('vitals', granted), () => fetchVitals(H, win));
+        if (cats.includes('vitals')) await run('Vitals', catGranted('vitals', granted), () => fetchVitals(H, win, touch, manual));
         if (touched.size || cats.includes('workouts')) { persist(); touched.forEach(syncDayBio); render(); }
         healthCfg.last = Date.now();
         const noData = cats.includes('steps') && !need.length && !notes.length && report.days === 0 && report.todaySteps == null;
@@ -3693,7 +3714,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       }
       el.innerHTML = `<div class="card"><div class="card-head"><h3>Resting heart rate</h3><span class="item-meta">${b.restHr ? b.restHr + ' bpm today' : 'last 7 days'}</span></div>${rest.some(Boolean) ? barsHtml(rest, days.map(dayLetter), 0, 'var(--danger)', v => v, Math.max(0, Math.min(...rest.filter(Boolean)) - 8)) : '<div class="empty-msg">No resting heart rate shared.</div>'}
         ${b.avgHr ? `<div class="row-3 stats" style="margin-top:10px;"><div class="stat"><b>${b.avgHr}</b><small>average bpm</small></div><div class="stat"><b>${b.hrMin || '—'}</b><small>lowest</small></div><div class="stat"><b>${b.hrMax || '—'}</b><small>highest</small></div></div>` : ''}</div>
-        ${rows.length ? `<div class="card"><div class="card-head"><h3>Latest readings</h3></div><ul>${rows.map(([k, l, f]) => { const v = vitals[k]; return `<li><div><div class="item-title">${esc(l)}</div><div class="item-meta">${esc(new Date(v.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} · ${esc(v.src || '')}</div></div><b>${esc(f(v))}</b></li>`; }).join('')}</ul></div>` : ''}`;
+        ${rows.length ? `<div class="card"><div class="card-head"><h3>Latest readings</h3></div><ul>${rows.map(([k, l, f]) => { const v = vitals[k]; return `<li style="cursor:pointer;" onclick="openMetric('${k}')"><div><div class="item-title">${esc(l)}</div><div class="item-meta">${esc(new Date(v.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} · ${esc(v.src || '')}</div></div><b>${esc(f(v))}</b></li>`; }).join('')}</ul></div>` : ''}`;
     }
 
     // ====================================================================
@@ -4116,7 +4137,13 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       { id: 'weight', label: 'Weight', unit: 'lbs', keys: ['weight'], step: 0.1, min: 30, max: 900, dp: 1, color: 'var(--body)', icon: 'scale', device: 'weightHealth', tip: 'Weigh at the same time each day (for example first thing in the morning) for the cleanest trend.' },
       { id: 'bf', label: 'Body fat', unit: '%', keys: ['bf'], step: 0.1, min: 2, max: 70, dp: 1, color: 'var(--fat)', icon: 'target', device: 'bfHealth', tip: 'Different scales and methods read differently, so stick to one for comparable numbers.' },
       { id: 'restHr', label: 'Resting heart rate', unit: 'bpm', keys: ['restHr'], step: 1, min: 25, max: 220, dp: 0, color: 'var(--danger)', icon: 'flame', device: 'restHrHealth', tip: 'Best measured after waking, before getting up.' },
-      { id: 'bp', label: 'Blood pressure', unit: 'mmHg', keys: ['bpSys', 'bpDia'], step: 1, min: 40, max: 260, dp: 0, color: 'var(--warn)', icon: 'flame', tip: 'Top number first (systolic), then the bottom number (diastolic). This is a log, not medical advice.' },
+      { id: 'bp', label: 'Blood pressure', unit: 'mmHg', keys: ['bpSys', 'bpDia'], step: 1, min: 40, max: 260, dp: 0, color: 'var(--warn)', icon: 'flame', device: 'bpSysHealth', tip: 'Top number first (systolic), then the bottom number (diastolic). This is a log, not medical advice.' },
+      { id: 'spo2', label: 'Blood oxygen', unit: '%', keys: ['spo2'], step: 1, min: 70, max: 100, dp: 1, color: 'var(--danger)', icon: 'drop', device: 'spo2Health', group: 'vital', tip: 'Also called SpO₂. Most healthy people read 95–100%. If you’re ever worried about a low reading, check with a doctor.' },
+      { id: 'hrv', label: 'Heart-rate variability', unit: 'ms', keys: ['hrv'], step: 1, min: 5, max: 300, dp: 0, color: 'var(--primary)', icon: 'chart', device: 'hrvHealth', group: 'vital', tip: 'HRV varies a lot between people, so watch your own trend rather than comparing with others.' },
+      { id: 'resp', label: 'Breathing rate', unit: '/min', keys: ['resp'], step: 0.5, min: 4, max: 60, dp: 1, color: 'var(--steps)', icon: 'target', device: 'respHealth', group: 'vital', tip: 'Breaths per minute, best measured at rest or overnight.' },
+      { id: 'temp', label: 'Body temperature', unit: '°F', keys: ['temp'], step: 0.1, min: 90, max: 110, dp: 1, color: 'var(--warn)', icon: 'flame', device: 'tempHealth', group: 'vital', tip: 'Logged in °F. Synced readings from a watch are converted automatically.' },
+      { id: 'vo2', label: 'VO₂ max', unit: 'mL/kg/min', keys: ['vo2'], step: 0.5, min: 10, max: 90, dp: 1, color: 'var(--workout)', icon: 'dumbbell', device: 'vo2Health', group: 'vital', tip: 'An estimate of your aerobic fitness. It changes slowly, so check it every few weeks.' },
+      { id: 'glucose', label: 'Blood glucose', unit: 'mg/dL', keys: ['glucose'], step: 1, min: 30, max: 600, dp: 0, color: 'var(--cal)', icon: 'drop', device: 'glucoseHealth', group: 'vital', tip: 'A log for your own records, not medical advice. Follow your care team’s guidance.' },
       { id: 'waist', label: 'Waist', unit: 'in', keys: ['waist'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--carb, var(--warn))', icon: 'target', group: 'measure' },
       { id: 'chest', label: 'Chest', unit: 'in', keys: ['chest'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--primary)', icon: 'target', group: 'measure' },
       { id: 'hips', label: 'Hips', unit: 'in', keys: ['hips'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--fat)', icon: 'target', group: 'measure' },
@@ -4218,7 +4245,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <div class="card"><div class="card-head"><h3>${today ? 'Update entry' : 'Log ' + m.label.toLowerCase()}</h3><span class="item-meta">${d === todayStr() ? 'for today' : 'for ' + esc(fmtDateLabel(d))}</span></div>
           <div class="${two ? 'bpgrid' : ''}">${stepper(1)}${two ? '<span class="bpsep">/</span>' + stepper(2) : ''}</div>
           <button type="button" class="btn-primary" style="margin-top:10px;" onclick="saveMetricFromSheet('${id}')">${today ? 'Update' : 'Log'} ${esc(m.label.toLowerCase())}</button>
-          <div class="item-meta" style="margin-top:8px; line-height:1.4;">${esc(m.tip || '')}${m.device ? ' Values from your watch or scale sync in automatically, and anything you log yourself is never overwritten.' : ''}</div></div>
+          <div class="item-meta" style="margin-top:8px; line-height:1.4;">${esc(m.tip || '')}${m.device ? ' Values from your watch, phone or scale sync in automatically, and anything you log yourself is never overwritten.' : ''}</div></div>
         <div class="card"><div class="card-head"><h3>Trend</h3><div class="pchips">${ranges}</div></div>${metricChart(m, range)}
           ${two ? '<div class="item-meta" style="margin-top:4px;">Solid line: top number · dashed line: bottom number</div>' : ''}
           <div class="row-3 stats" style="margin-top:10px;"><div class="stat"><b>${two ? '—' : signed(c7, m.dp > 1 ? 1 : m.dp)}</b><small>7-day change</small></div><div class="stat"><b>${two ? '—' : signed(c30, m.dp > 1 ? 1 : m.dp)}</b><small>30-day change</small></div><div class="stat"><b>${avg == null || two ? '—' : trimNum(avg, m.dp > 1 ? 1 : m.dp)}</b><small>avg of last ${Math.min(7, all.length) || 7}</small></div></div></div>
@@ -4239,8 +4266,9 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function renderMetricHub() {
       const el = $('metric-hub'); if (!el) return; const d = dateInput.value, sl = Object.keys(bios).filter(k => k <= d && Number(bios[k] && bios[k].sleep) > 0).sort().pop();
       const sleepTile = `<div class="mtile" role="button" tabindex="0" onclick="openDetail('sleep')" aria-label="Open sleep"><div class="mt-head"><span class="dot" style="background:var(--sleep)"><svg><use href="#i-moon"/></svg></span>Sleep</div><div class="mt-val">${sl ? esc(trimNum(bios[sl].sleep, 2)) : '—'}<small> ${sl ? 'h' : ''}</small></div><div class="item-meta">${sl ? esc(agoText(sl, d)) : 'Not logged yet'}</div><button type="button" class="mini-btn" onclick="event.stopPropagation(); openDetail('sleep')">+ Log</button></div>`;
-      const body = METRIC_LIST.filter(m => !m.group).map(metricTile), meas = METRIC_LIST.filter(m => m.group === 'measure').map(metricTile);
+      const body = METRIC_LIST.filter(m => !m.group).map(metricTile), vit = METRIC_LIST.filter(m => m.group === 'vital').map(metricTile), meas = METRIC_LIST.filter(m => m.group === 'measure').map(metricTile);
       el.innerHTML = `<div class="card"><div class="card-head"><h3>Track</h3><span class="item-meta">Log each one on its own</span></div><div class="mgrid">${body[0]}${body[1]}${sleepTile}${body[2]}${body[3]}</div></div>
+        <div class="card"><div class="card-head"><h3>Vitals</h3><span class="item-meta">from your watch, or log by hand</span></div><div class="mgrid">${vit.join('')}</div></div>
         <div class="card"><div class="card-head"><h3>Measurements</h3><span class="item-meta">inches</span></div><div class="mgrid">${meas.join('')}</div></div>`;
     }
 
@@ -4277,7 +4305,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       { id: 'fasting', label: 'Fasting', desc: 'Intermittent fasting timer', icon: 'timer', color: 'var(--warn)', sizes: ['half', 'full'], def: 'half', on: true },
       { id: 'week', label: 'This week', desc: 'Days logged, workouts, average calories', icon: 'cal', color: 'var(--primary)', sizes: ['full'], def: 'full', on: true },
       // extra cards you can add: each body metric on its own
-      ...['bf', 'restHr', 'bp', 'waist', 'chest', 'hips', 'arm', 'thigh'].map(k => ({ id: 'm:' + k, metric: k, label: (METRICS[k] || {}).label || k, desc: 'Latest value with a quick log button', icon: (METRICS[k] || {}).icon || 'target', color: (METRICS[k] || {}).color || 'var(--primary)', sizes: ['half', 'full'], def: 'half', on: false }))
+      ...['bf', 'restHr', 'bp', 'spo2', 'hrv', 'resp', 'temp', 'vo2', 'glucose', 'waist', 'chest', 'hips', 'arm', 'thigh'].map(k => ({ id: 'm:' + k, metric: k, label: (METRICS[k] || {}).label || k, desc: 'Latest value with a quick log button', icon: (METRICS[k] || {}).icon || 'target', color: (METRICS[k] || {}).color || 'var(--primary)', sizes: ['half', 'full'], def: 'half', on: false }))
     ];
     const HOME_BY_ID = Object.fromEntries(HOME_CARDS.map(c => [c.id, c]));
     let homeLayout = null, homeApplied = '';
