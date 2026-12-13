@@ -9,7 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-title" content="FitSync" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>FitSync Elite</title>
   <script src="config.js"></script>
   <script>if (window.androidBridge) { document.write('<script src="capacitor.js"><\/script>'); }</script>
@@ -401,6 +403,8 @@
     .ytplaying { display: grid; gap: 4px; } .ytplaying a { text-align: center; color: var(--primary); }
     .ytframe { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; } .ytframe iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
+    .authcode { margin-top: 10px; text-align: left; } .authcode label { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; } .authcode input { text-align: center; letter-spacing: .15em; font-weight: 700; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -452,6 +456,7 @@
       <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" />
       <button type="button" class="add-btn" onclick="sendMagicLink()">Email me a sign-in link</button>
       <div id="auth-msg"></div>
+      <div class="authcode"><label for="auth-code">Have a code from the email? Type it here</label><div class="searchbar" style="grid-template-columns:1fr auto;"><input type="text" id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" /><button type="button" class="btn-primary btn-small" onclick="verifyEmailCode()">Sign in</button></div></div>
       <button type="button" class="link-btn" onclick="continueAsGuest()">Continue without an account (this device only)</button>
     </div>
   </div>
@@ -828,6 +833,12 @@
   <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
+<details class="help"><summary>Using FitSync on an iPhone</summary><div class="help-body"><ul class="plain">
+  <li><strong>Install it:</strong> open the FitSync web address in <em>Safari</em>, tap <em>Share</em> (the square with an arrow), then <em>Add to Home Screen</em>. It then opens full screen like an app and keeps your data.</li>
+  <li><strong>Signing in:</strong> on the sign-in screen tap <em>Email me a sign-in link</em>, then type the <strong>code</strong> from that email into the code box. (A link in the email would open Safari instead of the Home Screen app, so use the code.)</li>
+  <li><strong>What works:</strong> logging food and workouts, food search, the exercise library and videos, photo meal estimates, charts, Home customization and sync across devices.</li>
+  <li><strong>What doesn’t on iPhone (yet):</strong> reading Apple Health, barcode scanning with the camera (you can type the digits), and scheduled phone notifications. Those need a native iPhone app.</li></ul></div></details>
+
 <details class="help"><summary>Exercise library, how-to guides &amp; videos</summary><div class="help-body"><ul class="plain">
   <li>The <em>Library</em> button (in Train, the lift form and the weekly planner) now searches <strong>873 exercises</strong>. It downloads once, then works offline. Filter by muscle or equipment.</li>
   <li>Tap the <strong>ⓘ</strong> beside any exercise (in the library, your plan or your logged sets) for demo photos, the muscles it works, step-by-step instructions, and <strong>▶ Watch how-to videos</strong>, which opens YouTube results for that exercise. If a YouTube key has been added to <em>config.js</em>, up to three tutorial videos are listed right in the guide; tap one to play it (on Android it opens in YouTube).</li>
@@ -1085,8 +1096,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.9.0';
+    const APP_VERSION = '4.0.0';
     const CHANGELOG = [
+      { v: '4.0.0', d: '2026-12-17', items: [
+        'iPhone: FitSync now works well as a Home Screen app (Add to Home Screen), with a proper icon, a one-time install tip, and sign-in by typing the code from the email (links in email open Safari, not the installed app)'
+      ]},
       { v: '3.9.0', d: '2026-12-16', items: [
         'Blood oxygen, heart-rate variability, breathing rate, body temperature, VO₂ max and blood glucose are now full metrics: log them by hand or sync them, with a Home card, a trend chart, 7- and 30-day change and an editable history',
         'Vitals are now saved once per day instead of only the latest reading, and every row on the Vitals tab opens its own screen'
@@ -1548,7 +1562,7 @@
       if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg('Enter a valid email address.', true);
       authMsg('Sending…');
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl() } });
-      if (error) authMsg(error.message, true); else authMsg('Check your inbox for the sign-in link. You can close this tab.');
+      if (error) authMsg(error.message, true); else authMsg('Check your inbox. Tap the link, or type the code from the email below.');
     }
     function continueAsGuest() {
       localStorage.setItem('fse2:guestMode', '1');
@@ -3347,7 +3361,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // Draw only what's on screen. Everything else is drawn the moment you open it.
     function renderLazy(d) {
       d = d || dateInput.value;
-      if (currentTab === 'home') { syncHomeLayout(); if (homeCardVisible('insights')) renderInsights(d); renderHomeMetricTiles(); }
+      if (currentTab === 'home') { maybeShowIosInstallTip(); syncHomeLayout(); if (homeCardVisible('insights')) renderInsights(d); renderHomeMetricTiles(); }
       if (currentTab === 'progress') { const sub = subState.progress; if (sub === 'body') renderMetricHub(); else if (sub === 'vitals') renderVitalsPane(d); else if (sub === 'overview') renderAchievementGrid(); }
       scheduleAchievementCheck();
     }
@@ -3666,7 +3680,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function renderHealthPanel() {
       const el = $('health-sync-body'); if (!el) return;
       if (!IS_NATIVE) {
-        el.innerHTML = `<div class="item-meta" style="line-height:1.5;">Health data sync is available in the <strong>FitSync Android app</strong>. It reads <strong>steps, sleep, exercise sessions, heart rate</strong> and more from Android’s <em>Health Connect</em>, which <strong>Samsung Health</strong>, Google Fit, Fitbit, Garmin and most watches write to. In this web version, add steps with the +1k buttons and log sleep by hand.</div>`;
+        el.innerHTML = `<div class="item-meta" style="line-height:1.5;">Health data sync is available in the <strong>FitSync Android app</strong>. It reads <strong>steps, sleep, exercise sessions, heart rate</strong> and more from Android’s <em>Health Connect</em>, which <strong>Samsung Health</strong>, Google Fit, Fitbit, Garmin and most watches write to. In this web version, add steps with the +1k buttons and log sleep by hand.${typeof IS_IOS !== 'undefined' && IS_IOS ? '<br/><br/><strong>On iPhone:</strong> reading Apple Health needs a native iPhone app, which a Home Screen web app can’t do. Everything else in FitSync works, and you can log steps, sleep, weight and more by hand.' : ''}</div>`;
         return;
       }
       const last = healthCfg.last ? new Date(healthCfg.last).toLocaleString() : 'never', cur = healthCfg.stepsSrc ? (SRC_NAMES[healthCfg.stepsSrc] || healthCfg.stepsSrc) : 'Automatic (Health Connect merges your apps)';
@@ -4576,6 +4590,34 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       if (imgs.length > 1) { let k = 0; guideTimer = setInterval(() => { const el = $('ex-img'); if (!el) { stopGuideAnim(); return; } k = (k + 1) % imgs.length; el.dataset.try = 0; el.dataset.path = imgs[k]; el.src = exImgUrl(imgs[k]); }, 1000); }
     }
     { const _close = closeModal; closeModal = function () { stopGuideAnim(); guideCtx = null; return _close.apply(this, arguments); }; }
+
+    // ====================================================================
+    // v4.0 — iPhone: the web app can be added to the Home Screen. Sign in with the code from the email (links in
+    // email open Safari, not the installed app), and a one-time tip explains how to install it.
+    // ====================================================================
+    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    async function verifyEmailCode() {
+      const email = $('auth-email').value.trim(), token = String($('auth-code').value || '').replace(/\D/g, '');
+      if (!sb) return authMsg('Cloud sign-in isn’t available right now (offline or not configured).', true);
+      if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg('Enter your email address above first.', true);
+      if (token.length < 6 || token.length > 10) return authMsg('Type the code from the email (it’s usually 6 digits).', true);
+      authMsg('Checking…');
+      const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });                  // on success the app signs you in by itself
+      if (error) authMsg(/expired|invalid|otp/i.test(error.message) ? 'That code didn’t work or has expired. Tap “Email me a sign-in link” for a new one.' : error.message, true);
+    }
+    let iosTipDone = false;
+    function maybeShowIosInstallTip() {
+      if (iosTipDone || !IS_IOS || IS_NATIVE || isStandalone()) return;
+      if (localStorage.getItem('fse2:iosTip')) { iosTipDone = true; return; }
+      if (sb && !uid && !localStorage.getItem('fse2:guestMode')) return;                       // not signed in yet: the app draws Home before it knows, so wait
+      const a = $('auth-screen'); if (a && a.style.display === 'flex') return;                  // and never over the sign-in screen
+      iosTipDone = true; localStorage.setItem('fse2:iosTip', '1');
+      showModal(`<h3 style="margin-bottom:6px;">Add FitSync to your Home Screen</h3>
+        <p class="item-meta" style="line-height:1.5; margin-bottom:10px;">On iPhone, FitSync works best as a Home Screen app: it opens full screen like a normal app and keeps your data.</p>
+        <ol class="exsteps"><li>Tap the <b>Share</b> button (the square with an arrow) in Safari’s toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open FitSync from your Home Screen.</li></ol>
+        <button type="button" class="btn-primary" onclick="closeModal()">Got it</button>`);
+    }
 
     // ---------------- Boot ----------------
     async function boot() {
