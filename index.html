@@ -354,6 +354,17 @@
     .conf-high { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); } .conf-medium { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); } .conf-low { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
     #photo-items { display: grid; gap: 8px; }
 
+    /* ============ v3.5: per-metric tracking ============ */
+    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mtile { background: var(--surface2); border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: grid; gap: 4px; align-content: start; cursor: pointer; transition: transform .12s ease; min-width: 0; }
+    .mtile:active { transform: scale(.985); } .mtile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; } .mtile .mini-btn { justify-self: start; margin-top: 4px; }
+    .mt-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .88rem; min-width: 0; } .mt-head .dot { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; } .mt-head .dot svg { width: 15px; height: 15px; }
+    .mt-val { font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; } .mt-val small { font-size: .8rem; font-weight: 600; color: var(--muted); }
+    .mchart { width: 100%; height: auto; display: block; }
+    .dnav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0; font-weight: 700; }
+    .mstep { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; } .mstep input { text-align: center; font-size: 1.3rem; font-weight: 700; min-width: 0; }
+    .bpgrid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; } .bpgrid .mstep { grid-template-columns: 1fr; } .bpgrid .mstep .icon-btn { display: none; } .bpsep { font-size: 1.5rem; font-weight: 800; color: var(--muted); }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -480,7 +491,7 @@
         <div id="tile-workout-body"></div>
         <div class="item-meta" id="tile-workout-extra"></div>
       </div>
-      <div class="card tile tap" id="tile-body" data-go="body" role="button" tabindex="0" aria-label="Open weight trend">
+      <div class="card tile tap" id="tile-body" data-go="weight" role="button" tabindex="0" aria-label="Open weight">
         <div class="tile-head"><span class="dot" style="background:var(--body)"><svg><use href="#i-scale"/></svg></span>Weight</div>
         <div id="tile-body-body"></div>
       </div>
@@ -647,12 +658,13 @@
   <div class="subpane" data-subgroup="progress" data-sub="vitals"><div id="vitals-body" class="stack"></div></div>
 
   <div class="subpane" data-subgroup="progress" data-sub="body">
+    <div id="metric-hub" class="stack"></div>
     <div class="card">
       <div class="card-head"><h3>Body trend</h3>
         <select id="metric-select" style="width:auto; min-height:36px; padding:6px 10px; font-size:.85rem;" onchange="drawCharts()">
           <option value="weight">Weight (lbs)</option><option value="bf">Body fat (%)</option><option value="waist">Waist (in)</option><option value="chest">Chest (in)</option><option value="hips">Hips (in)</option><option value="arm">Arm (in)</option><option value="thigh">Thigh (in)</option></select></div>
       <canvas id="weightChart" width="360" height="200"></canvas>
-      <button type="button" class="btn-primary" style="margin-top:10px" onclick="openBodySheet()">Log weight &amp; body metrics</button>
+      <button type="button" class="btn-primary" style="margin-top:10px" onclick="openBodySheet()">Daily check-in: log several at once</button>
     </div>
     <div class="card"><div class="card-head"><h3>Recent logs</h3></div><ul id="bio-history-list"></ul></div>
     <div class="card">
@@ -784,9 +796,15 @@
   <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
+<details class="help"><summary>Tracking weight, body fat &amp; measurements</summary><div class="help-body"><ul class="plain">
+  <li>Every metric has its own screen, so you can log just your weight (or just body fat, waist, resting heart rate or blood pressure) without touching anything else. Find them under <em>Progress → Body → Track</em>, in the <em>+</em> menu, or by tapping the Weight tile on Home.</li>
+  <li>Each screen shows your latest value, a trend chart (30 days, 90 days, 1 year or all), the 7- and 30-day change, and your history. Tap a history row to edit that day, or ✕ to remove an entry (Undo is offered).</li>
+  <li>Values synced from a watch or scale are labelled <em>Synced</em>; anything you log yourself is never overwritten by a sync.</li>
+  <li>The <em>Daily check-in</em> form is still there for logging several things at once. It only saves the fields you changed.</li></ul></div></details>
+
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
   <li><strong>Search:</strong> type a food or brand and tap Search. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
-  <li><strong>Snap a meal:</strong> tap the camera icon next to the barcode icon, take or choose a photo, and an AI lists the foods it sees with estimated portions and calories. Fix any name or number, tap ½× / 1½× / 2× to adjust a portion, untick anything you didn’t eat, then log. It’s an estimate and can be off by 20–30% or more. Photos need an account and a one-time setup (see PHOTO-SETUP; there’s a free option using Google Gemini), they’re sent to an AI service and are never saved by FitSync, and each person has a daily limit.</li>
+  <li><strong>Snap a meal:</strong> tap the camera icon next to the barcode icon to open the camera (or tap “choose a photo from your gallery” below the search bar), and an AI lists the foods it sees with estimated portions and calories. Fix any name or number, tap ½× / 1½× / 2× to adjust a portion, untick anything you didn’t eat, then log. It’s an estimate and can be off by 20–30% or more. Photos need an account and a one-time setup (see PHOTO-SETUP; there’s a free option using Google Gemini), they’re sent to an AI service and are never saved by FitSync, and each person has a daily limit.</li>
   <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
   <li><strong>Add manually</strong> and the <strong>protein builder</strong> are folded under the search box.</li>
@@ -875,7 +893,10 @@
     <button class="quick" onclick="addWater(250); closeSheets()"><span class="li-ic" style="--c:var(--water)"><svg class="ic"><use href="#i-drop"/></svg></span>Water +250</button>
     <button class="quick" onclick="addWater(500); closeSheets()"><span class="li-ic" style="--c:var(--water)"><svg class="ic"><use href="#i-drop"/></svg></span>Water +500</button>
     <button class="quick" onclick="addSteps(1000); closeSheets()"><span class="li-ic" style="--c:var(--steps)"><svg class="ic"><use href="#i-steps"/></svg></span>Steps +1,000</button>
-    <button class="quick" onclick="openBodySheet()"><span class="li-ic" style="--c:var(--body)"><svg class="ic"><use href="#i-scale"/></svg></span>Weight &amp; body</button>
+    <button class="quick" onclick="openMetric('weight', true)"><span class="li-ic" style="--c:var(--body)"><svg class="ic"><use href="#i-scale"/></svg></span>Weight</button>
+    <button class="quick" onclick="openMetric('bf', true)"><span class="li-ic" style="--c:var(--fat)"><svg class="ic"><use href="#i-target"/></svg></span>Body fat</button>
+    <button class="quick" onclick="openDetail('sleep')"><span class="li-ic" style="--c:var(--sleep)"><svg class="ic"><use href="#i-moon"/></svg></span>Sleep</button>
+    <button class="quick" onclick="closeSheets(); switchTab('progress','body')"><span class="li-ic" style="--c:var(--primary)"><svg class="ic"><use href="#i-chart"/></svg></span>All metrics</button>
   </div></div>
 </section>
 
@@ -886,12 +907,14 @@
     <div class="field-row"><label for="meal-cat">Add to</label>
       <select id="meal-cat"><option value="Breakfast">Breakfast</option><option value="Lunch">Lunch</option><option value="Dinner">Dinner</option><option value="Snack">Snacks</option></select></div>
     <div class="searchbar">
-      <input type="search" id="food-search" placeholder="Search foods or brands" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFoods();}" />
+      <input type="search" id="food-search" placeholder="Search foods" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFoods();}" />
       <button type="button" class="btn-primary btn-small" onclick="searchFoods()">Search</button>
       <button type="button" class="icon-btn filled" onclick="openScanner()" aria-label="Scan barcode"><svg class="ic"><use href="#i-scan"/></svg></button>
       <button type="button" class="icon-btn filled" onclick="openMealPhoto()" aria-label="Estimate calories from a photo"><svg class="ic"><use href="#i-camera"/></svg></button>
-      <input type="file" id="meal-photo" accept="image/*" hidden onchange="mealPhotoChosen(event)" />
     </div>
+    <input type="file" id="meal-photo" accept="image/*" capture="environment" hidden onchange="mealPhotoChosen(event)" />
+    <input type="file" id="meal-photo-gallery" accept="image/*" hidden onchange="mealPhotoChosen(event)" />
+    <div style="text-align:right; margin:-4px 0 2px;"><button type="button" class="btn-text" style="font-size:.8rem; padding:4px 2px;" onclick="openMealPhoto('gallery')">or choose a photo from your gallery</button></div>
     <div id="food-search-status" class="item-meta" style="margin-top:-6px;"></div>
     <ul id="food-search-results" style="margin-top:-6px;"></ul>
     <div>
@@ -973,7 +996,7 @@
 
 <section class="sheet" id="sheet-body" aria-hidden="true" role="dialog" aria-label="Log body metrics">
   <div class="sheet-grab"></div>
-  <div class="sheet-head"><h3>Weight &amp; body</h3><button type="button" class="btn-text" onclick="closeSheets()">Cancel</button></div>
+  <div class="sheet-head"><h3>Daily check-in</h3><button type="button" class="btn-text" onclick="closeSheets()">Cancel</button></div>
   <div class="sheet-body"><form id="health-form">
       <span class="card-title">Daily Body Composition &amp; Activity</span>
       <div class="row-4">
@@ -1009,8 +1032,16 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.4.1';
+    const APP_VERSION = '3.5.1';
     const CHANGELOG = [
+      { v: '3.5.1', d: '2026-12-13', items: [
+        'Snap a meal now opens the camera straight away; choosing an existing photo is a smaller link below the search bar, and Retake photo is on every result screen'
+      ]},
+      { v: '3.5.0', d: '2026-12-13', items: [
+        'Each body metric is now tracked on its own: weight, body fat, resting heart rate, blood pressure and every measurement have their own screen with a quick log, trend chart, 7- and 30-day change and an editable history',
+        'New Track section under Progress → Body, plus Weight, Body fat and Sleep shortcuts in the + menu',
+        'The all-in-one check-in now saves only the fields you actually changed'
+      ]},
       { v: '3.4.1', d: '2026-12-12', items: [
         'Photo logging can now use Google Gemini’s free tier (or Anthropic Claude); failed analyses no longer use up your daily allowance'
       ]},
@@ -1862,18 +1893,7 @@
     const emptyBio = d => ({ date: d, water: 0, steps: 0, burn: 0, weight: '', bf: '', waist: '', chest: '', hips: '', arm: '', thigh: '', sleep: '', creatine: false, b12: false, elbow: false, knee: false });
     function getDayBio(d) { if (!bios[d]) bios[d] = emptyBio(d); return bios[d]; }
     function addSteps(c) { const d = dateInput.value, b = getDayBio(d); b.steps = (Number(b.steps) || 0) + c; b.stepsManual = (Number(b.stepsManual) || 0) + c; persist(); syncDayBio(d); render(); }
-    $('health-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const d = dateInput.value, b = getDayBio(d);
-      b.date = d; b.weight = $('bio-weight').value; b.bf = $('bio-bf').value; b.waist = $('bio-waist').value; b.sleep = $('bio-sleep').value; b.sleepManual = typeof b.sleepHealth === 'number' && Math.abs(Number(b.sleep) - b.sleepHealth) > 0.05;
-      b.chest = $('bio-chest').value; b.hips = $('bio-hips').value; b.arm = $('bio-arm').value; b.thigh = $('bio-thigh').value;
-      const burnIn = Number($('bio-burn').value) || 0, stepIn = Number($('bio-steps').value) || 0;
-      b.burn = burnIn; b.burnManual = burnIn > 0 && burnIn !== Number(b.burnHealth || 0);        // a value you type beats the synced one
-      if (typeof b.stepsHealth === 'number') b.stepsManual = Math.max(0, stepIn - b.stepsHealth);  // keep synced steps; the rest counts as manual
-      b.steps = stepIn;
-      b.creatine = $('chk-creatine').checked; b.b12 = $('chk-b12').checked; b.elbow = $('chk-elbow').checked; b.knee = $('chk-knee').checked;
-      persist(); syncDayBio(d); render(); closeSheets(); toast('Body metrics & checklist saved');
-    });
+    $('health-form').addEventListener('submit', e => { e.preventDefault(); saveBodyForm(); });
 
     // ---------------- Calculations & tables ----------------
     const setBar = (id, val, goal) => { $(id).style.width = (goal > 0 ? Math.min(100, Math.round((val / goal) * 100)) : 0) + '%'; };
@@ -2943,20 +2963,23 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const wDates = Object.keys(bios).filter(k => k <= d && bios[k] && Number(bios[k].weight) > 0).sort();
       const last = wDates.length ? Number(bios[wDates[wDates.length - 1]].weight) : null, prev = wDates.length > 1 ? Number(bios[wDates[wDates.length - 2]].weight) : null;
       $('tile-body-body').innerHTML = last != null
-        ? `<div class="tile-big">${last}<small style="font-size:.9rem; font-weight:600;"> lbs</small></div><div class="item-meta">${prev != null ? `${last - prev > 0 ? '+' : ''}${r1(last - prev)} since last log` : 'First entry'}</div><button class="mini-btn" style="margin-top:6px" onclick="openBodySheet()">Log</button>`
-        : `<div class="item-meta">No weight logged yet</div><button class="mini-btn" style="margin-top:6px" onclick="openBodySheet()">Log weight</button>`;
+        ? `<div class="tile-big">${last}<small style="font-size:.9rem; font-weight:600;"> lbs</small></div><div class="item-meta">${prev != null ? `${last - prev > 0 ? '+' : ''}${r1(last - prev)} since last log` : 'First entry'}</div><button class="mini-btn" style="margin-top:6px" onclick="openMetric('weight', true)">Log</button>`
+        : `<div class="item-meta">No weight logged yet</div><button class="mini-btn" style="margin-top:6px" onclick="openMetric('weight', true)">Log weight</button>`;
       const ws = weeklyStats(d);
       $('home-week').innerHTML = `<div class="row-3" style="text-align:center;"><div><div class="tile-big">${ws.mDays}</div><div class="item-meta">days logged</div></div><div><div class="tile-big">${ws.wDays}<small style="font-size:.9rem; color:var(--muted);">/${goals.workouts || 3}</small></div><div class="item-meta">workouts</div></div><div><div class="tile-big">${ws.mDays ? ws.avgKcal.toLocaleString() : '—'}</div><div class="item-meta">avg kcal</div></div></div>`;
 
       // body sheet inputs
-      $('bio-weight').value = bio.weight || ''; $('bio-bf').value = bio.bf || ''; $('bio-waist').value = bio.waist || '';
-      $('bio-sleep').value = bio.sleep || ''; $('bio-burn').value = bio.burn || ''; $('bio-steps').value = bio.steps || '';
-      $('bio-chest').value = bio.chest || ''; $('bio-hips').value = bio.hips || ''; $('bio-arm').value = bio.arm || ''; $('bio-thigh').value = bio.thigh || '';
-      $('chk-creatine').checked = !!bio.creatine; $('chk-b12').checked = !!bio.b12; $('chk-elbow').checked = !!bio.elbow; $('chk-knee').checked = !!bio.knee;
+      if (!$('sheet-body').classList.contains('open')) {                      // never overwrite what you're typing while the check-in is open
+        $('bio-weight').value = bio.weight || ''; $('bio-bf').value = bio.bf || ''; $('bio-waist').value = bio.waist || '';
+        $('bio-sleep').value = bio.sleep || ''; $('bio-burn').value = bio.burn || ''; $('bio-steps').value = bio.steps || '';
+        $('bio-chest').value = bio.chest || ''; $('bio-hips').value = bio.hips || ''; $('bio-arm').value = bio.arm || ''; $('bio-thigh').value = bio.thigh || '';
+        $('chk-creatine').checked = !!bio.creatine; $('chk-b12').checked = !!bio.b12; $('chk-elbow').checked = !!bio.elbow; $('chk-knee').checked = !!bio.knee;
+        snapBodyForm();
+      }
 
       renderBioTrend(); initGoalInputs(); populateLiftChartDropdown(); renderWeeklyMuscleTable(); renderWeeklyMacroTable(); updateSyncBadge();
       if (quickMode !== 'saved') renderQuick();
-      renderSleepTile(bio); renderFastTile(); renderActivities(d); renderVitalsPane(d); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
+      renderSleepTile(bio); renderFastTile(); renderActivities(d); renderVitalsPane(d); renderMetricHub(); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
       planNativeRemindersSoon();
       if (progressActive()) drawCharts();
       const sub = $('more-account-sub'); if (sub) sub.textContent = uid ? (profile.email || 'Signed in') : (CLOUD_CONFIGURED ? 'Sign in to back up and sync' : 'Local only');
@@ -3012,7 +3035,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // ---------------- Tappable cards ----------------
     function goCard(go) {
       const map = { diary: () => switchTab('diary'), nutrition: () => switchTab('progress', 'nutrition'), steps: () => openDetail('steps'), water: () => openDetail('water'),
-        sleep: () => openDetail('sleep'), fast: () => openDetail('fast'), train: () => switchTab('train'), body: () => switchTab('progress', 'body'), week: () => switchTab('progress', 'overview') };
+        sleep: () => openDetail('sleep'), fast: () => openDetail('fast'), train: () => switchTab('train'), body: () => switchTab('progress', 'body'), weight: () => openMetric('weight'), week: () => switchTab('progress', 'overview') };
       (map[go] || (() => {}))();
     }
     function initCards() {
@@ -3096,14 +3119,14 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <div class="card"><div class="card-head"><h3>Recent fasts</h3></div>${hist.length ? `<ul>${hist.map(f => `<li><div><div class="item-title">${esc(new Date(f.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</div><div class="item-meta">${fmtHM(f.end - f.start)} of ${f.goal} h</div></div><span class="badge ${f.done ? 'badge-pain-ok' : ''}">${f.done ? 'Goal met' : 'Ended early'}</span></li>`).join('')}</ul>` : '<div class="empty-msg">No fasts yet. Start one above.</div>'}</div>`;
     }
     function renderDetail() {
-      const fn = { steps: detailSteps, water: detailWater, sleep: detailSleep, readiness: detailReadiness, fast: detailFast }[detailKind];
+      let fn = { steps: detailSteps, water: detailWater, sleep: detailSleep, readiness: detailReadiness, fast: detailFast }[detailKind];
+      if (!fn && detailKind && detailKind.startsWith('metric:')) { const mid = detailKind.slice(7); fn = () => detailMetric(mid); }
       if (!fn) return;
-      const scroll = $('sheet-detail').querySelector('.sheet-body').scrollTop, hadFocus = document.activeElement && document.activeElement.id;
-      const keep = { goal: $('detail-goal') && $('detail-goal').value, custom: $('detail-water-custom') && $('detail-water-custom').value, sleep: $('detail-sleep') && $('detail-sleep').value };
+      const body = $('sheet-detail').querySelector('.sheet-body'), scroll = body.scrollTop, ae = document.activeElement;
+      const focusId = ae && ae.id && ae.id.startsWith('detail-') ? ae.id : null, typed = focusId ? ae.value : '';
       fn();
-      const restore = (id, v) => { const el = $(id); if (el && v != null && v !== '' && hadFocus === id) el.value = v; };
-      restore('detail-goal', keep.goal); restore('detail-water-custom', keep.custom); restore('detail-sleep', keep.sleep);
-      $('sheet-detail').querySelector('.sheet-body').scrollTop = scroll;
+      body.scrollTop = scroll;
+      if (focusId && typed !== '') { const el = $(focusId); if (el) { el.value = typed; el.focus(); } }       // never lose what you're typing when the screen refreshes
     }
     function openDetail(kind) { detailKind = kind; renderDetail(); openSheet('sheet-detail'); }
 
@@ -3399,7 +3422,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     async function fetchHeart(H, win, touch) {
       try {
         const rr = await H.readSamples({ dataType: 'restingHeartRate', startDate: win.startDate, endDate: win.endDate, limit: 500, ascending: true });
-        ((rr && rr.samples) || []).forEach(s => { const d = localDay(s.endDate || s.startDate), v = Math.round(Number(s.value) || 0); if (v > 0) { const b = getDayBio(d); if (b.restHr !== v) { b.restHr = v; touch(d); } } });
+        ((rr && rr.samples) || []).forEach(s => { const d = localDay(s.endDate || s.startDate), v = Math.round(Number(s.value) || 0); if (v > 0) { const b = getDayBio(d); if (b.restHrHealth !== v) { b.restHrHealth = v; touch(d); } if (!b.restHrManual && String(b.restHr) !== String(v)) { b.restHr = v; touch(d); } } });
       } catch (e) { /* resting rate is optional */ }
       const ag = await H.queryAggregated({ dataType: 'heartRate', startDate: win.startDate, endDate: win.endDate, bucket: 'day', aggregation: ['average', 'min', 'max'] });
       ((ag && ag.samples) || []).forEach(s => {
@@ -3846,13 +3869,14 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <p class="item-meta" style="line-height:1.5;">Photo estimates run on a secure server tied to your account. That keeps the AI key private and limits how many photos each person can analyse per day. Sign in (it’s free) and try again.</p>
         <button type="button" class="btn-primary" onclick="closeModal(); closeSheets(); switchTab('more'); openMore('account')">Go to sign in</button><button type="button" onclick="closeModal()">Not now</button>`);
     }
-    function openMealPhoto() {
+    // mode 'camera' (default) opens the phone camera straight away; 'gallery' lets you pick an existing photo
+    function openMealPhoto(mode) {
       if (!sb || !uid) { photoNeedsAccount(); return; }
       if (!localStorage.getItem('fse2:photoOK')) {
         if (!confirm('Meal photos are sent securely to an AI service (Google Gemini or Anthropic Claude, depending on how your server is set up) to estimate what’s on your plate. FitSync doesn’t keep the photo. If your server uses Google’s free tier, Google may use photos to improve its products. Continue?')) return;
         localStorage.setItem('fse2:photoOK', '1');
       }
-      const inp = $('meal-photo'); inp.value = ''; inp.click();
+      const inp = $(mode === 'gallery' ? 'meal-photo-gallery' : 'meal-photo'); inp.value = ''; inp.click();
     }
 
     // Shrink the photo before upload: faster, cheaper, and plenty of detail for food.
@@ -3873,7 +3897,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       });
     }
     async function mealPhotoChosen(ev) {
-      const file = ev && ev.target && ev.target.files && ev.target.files[0]; if (!file) return;
+      const file = ev && ev.target && ev.target.files && ev.target.files[0]; if (!file) return;       // (cancelling the camera lands here too)
       photoJob = { b64: '', preview: '', items: [], notes: '', state: 'busy', error: '', credits: null, cat: $('meal-cat') ? $('meal-cat').value : 'Lunch', seq: 0 };
       showModal('<h3>Preparing your photo…</h3>');
       try { const p = await prepareMealPhoto(file); photoJob.b64 = p.b64; photoJob.preview = p.preview; }
@@ -3914,8 +3938,8 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const j = photoJob; if (!j) return;
       const thumb = j.preview ? `<img class="pthumb" src="${j.preview}" alt="Your meal photo" />` : '';
       if (j.state === 'busy') { showModal(`<h3>Looking at your meal…</h3>${thumb}<div class="item-meta center" style="padding:6px 0;">Estimating foods and portions. This usually takes a few seconds.</div><button type="button" onclick="cancelMealPhoto()">Cancel</button>`); return; }
-      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${j.b64 ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<button type="button" class="btn-ghost" onclick="$(\'meal-photo\').value=\'\'; $(\'meal-photo\').click()">Choose a different photo</button><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
-      if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || 'I couldn’t see any food or drink in this photo.')}</div>${hintBox(j)}<button type="button" class="btn-ghost" onclick="$(\'meal-photo\').value=\'\'; $(\'meal-photo\').click()">Choose a different photo</button><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${j.b64 ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button></div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || 'I couldn’t see any food or drink in this photo.')}</div>${hintBox(j)}<div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button></div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
       showModal(`<h3 style="margin-bottom:2px;">Here’s what I see</h3>
         <div class="pwrap">${thumb}<div class="item-meta" style="line-height:1.4;">${esc(j.notes) || 'Check the portions and adjust anything that looks off.'}</div></div>
         <div class="notice" style="margin:2px 0;">Photo estimates can be off by 20–30% or more. Check the portions, then log.</div>
@@ -3925,7 +3949,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <div class="row-2"><div><label>Add to</label><select id="photo-cat">${catOptions(j.cat)}</select></div><div><label>&nbsp;</label><button type="button" class="add-btn" id="photo-log" onclick="logPhotoItems()">Log selected</button></div></div>
         ${hintBox(j)}
         <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} photo estimates used today` : ''}</div>
-        <button type="button" onclick="cancelMealPhoto()">Cancel</button>`);
+        <div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" onclick="cancelMealPhoto()">Cancel</button></div>`);
       photoTotals();
     }
     const hintBox = j => `<div class="sub-box"><label>Not quite right? Tell me what it is</label><div class="searchbar" style="grid-template-columns:1fr auto;"><input type="text" id="photo-hint" maxlength="200" value="${esc(j.hint || '')}" placeholder="e.g. cauliflower rice, not white rice" /><button type="button" class="btn-primary btn-small" onclick="analyzeMealPhoto($('photo-hint').value)">Re-check</button></div></div>`;
@@ -3967,6 +3991,158 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         meals.push(m); queueMeal(m);
       });
       persist(); render(); photoJob = null; closeModal(); toast(`${chosen.length} food${chosen.length === 1 ? '' : 's'} logged from your photo`);
+    }
+
+    // ====================================================================
+    // v3.5 — every body metric on its own: log weight, body fat, measurements, resting heart rate or blood pressure
+    // separately, each with a trend chart, change over time and an editable history. (Sleep keeps its own screen.)
+    // ====================================================================
+    const METRIC_LIST = [
+      { id: 'weight', label: 'Weight', unit: 'lbs', keys: ['weight'], step: 0.1, min: 30, max: 900, dp: 1, color: 'var(--body)', icon: 'scale', device: 'weightHealth', tip: 'Weigh at the same time each day (for example first thing in the morning) for the cleanest trend.' },
+      { id: 'bf', label: 'Body fat', unit: '%', keys: ['bf'], step: 0.1, min: 2, max: 70, dp: 1, color: 'var(--fat)', icon: 'target', device: 'bfHealth', tip: 'Different scales and methods read differently, so stick to one for comparable numbers.' },
+      { id: 'restHr', label: 'Resting heart rate', unit: 'bpm', keys: ['restHr'], step: 1, min: 25, max: 220, dp: 0, color: 'var(--danger)', icon: 'flame', device: 'restHrHealth', tip: 'Best measured after waking, before getting up.' },
+      { id: 'bp', label: 'Blood pressure', unit: 'mmHg', keys: ['bpSys', 'bpDia'], step: 1, min: 40, max: 260, dp: 0, color: 'var(--warn)', icon: 'flame', tip: 'Top number first (systolic), then the bottom number (diastolic). This is a log, not medical advice.' },
+      { id: 'waist', label: 'Waist', unit: 'in', keys: ['waist'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--carb, var(--warn))', icon: 'target', group: 'measure' },
+      { id: 'chest', label: 'Chest', unit: 'in', keys: ['chest'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--primary)', icon: 'target', group: 'measure' },
+      { id: 'hips', label: 'Hips', unit: 'in', keys: ['hips'], step: 0.25, min: 10, max: 100, dp: 2, color: 'var(--fat)', icon: 'target', group: 'measure' },
+      { id: 'arm', label: 'Arm', unit: 'in', keys: ['arm'], step: 0.25, min: 4, max: 40, dp: 2, color: 'var(--steps)', icon: 'target', group: 'measure' },
+      { id: 'thigh', label: 'Thigh', unit: 'in', keys: ['thigh'], step: 0.25, min: 8, max: 60, dp: 2, color: 'var(--water)', icon: 'target', group: 'measure' }
+    ];
+    const METRICS = Object.fromEntries(METRIC_LIST.map(m => [m.id, m]));
+    let metricRange = 30;
+    const trimNum = (n, dp) => { const f = Math.pow(10, dp); return String(Math.round(Number(n) * f) / f); };
+    const fmtMetric = (m, e) => m.keys.length === 2 ? `${trimNum(e.v, 0)}/${trimNum(e.v2, 0)}` : trimNum(e.v, m.dp);
+
+    function metricVal(m, b) {
+      if (!b) return null;
+      if (m.keys.length === 2) { const s = Number(b[m.keys[0]]), d = Number(b[m.keys[1]]); return s > 0 && d > 0 ? { v: s, v2: d } : null; }
+      const x = Number(b[m.keys[0]]); return x > 0 ? { v: x } : null;
+    }
+    function metricSource(m, b) {                                                               // 'device' only while the value is exactly what the watch/phone reported
+      if (!m.device || typeof b[m.device] !== 'number') return 'manual';
+      if (m.id === 'restHr') return !b.restHrManual && Number(b.restHr) === b.restHrHealth ? 'device' : 'manual';
+      return Number(b[m.keys[0]]) === b[m.device] ? 'device' : 'manual';
+    }
+    function metricEntries(m, upTo) {
+      return Object.keys(bios).filter(d => (!upTo || d <= upTo) && metricVal(m, bios[d])).sort().map(d => ({ date: d, ...metricVal(m, bios[d]), src: metricSource(m, bios[d]) }));
+    }
+    const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+    const agoText = (date, ref) => { const n = daysBetween(date, ref); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`; };
+    const shortDate = ds => new Date(ds + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    function metricChange(m, entries, days) {                                                   // change from the first entry in the period to the latest
+      if (entries.length < 2) return null; const last = entries[entries.length - 1], from = entries.find(e => daysBetween(e.date, last.date) <= days);
+      if (!from || from.date === last.date) return null; return last.v - from.v;
+    }
+    const signed = (x, dp) => x == null ? '—' : (x > 0 ? '+' : x < 0 ? '−' : '') + trimNum(Math.abs(x), dp);
+
+    // ---------------- saving, clearing ----------------
+    function saveMetric(id, vals, date) {
+      const m = METRICS[id], d = date || dateInput.value, b = getDayBio(d); b.date = d;
+      const nums = vals.map(Number);
+      for (const n of nums) { if (!(n >= m.min && n <= m.max)) { toast(`Enter a value between ${m.min} and ${m.max} ${m.unit}`); return false; } }
+      if (m.keys.length === 2 && nums[0] <= nums[1]) { toast('The top number should be higher than the bottom number'); return false; }
+      m.keys.forEach((k, i) => { b[k] = trimNum(nums[i], m.dp); });
+      if (id === 'restHr') b.restHrManual = typeof b.restHrHealth !== 'number' || Math.abs(nums[0] - b.restHrHealth) >= 1;   // typed values beat synced ones
+      persist(); syncDayBio(d); render(); return true;
+    }
+    function clearMetric(id, date) {
+      const m = METRICS[id], d = date || dateInput.value, b = bios[d]; if (!b) return;
+      const prev = {}; m.keys.forEach(k => { prev[k] = b[k]; b[k] = ''; }); const prevManual = b.restHrManual; if (id === 'restHr') b.restHrManual = false;
+      persist(); syncDayBio(d); render();
+      toast(`${m.label} entry removed`, { label: 'Undo', fn: () => { const bb = getDayBio(d); m.keys.forEach(k => { bb[k] = prev[k]; }); if (id === 'restHr') bb.restHrManual = prevManual; persist(); syncDayBio(d); render(); toast('Restored'); } });
+    }
+    function saveMetricFromSheet(id) {
+      const m = METRICS[id], vals = [$('detail-metric') && $('detail-metric').value]; if (m.keys.length === 2) vals.push($('detail-metric2') && $('detail-metric2').value);
+      if (vals.some(v => v === '' || v == null)) { toast(m.keys.length === 2 ? 'Enter both numbers' : 'Enter a value first'); return; }
+      const label = dateInput.value === todayStr() ? 'today' : fmtDateLabel(dateInput.value);
+      if (saveMetric(id, vals)) toast(`${m.label} logged for ${label}`);
+    }
+    function nudgeMetric(id, dir, which) {
+      const m = METRICS[id], el = $(which === 2 ? 'detail-metric2' : 'detail-metric'); if (!el) return;
+      const ent = metricEntries(m, dateInput.value), last = ent[ent.length - 1], fallback = last ? (which === 2 ? last.v2 : last.v) : (m.min + m.max) / 8;
+      const cur = Number(el.value) || fallback; el.value = trimNum(Math.min(m.max, Math.max(m.min, cur + dir * m.step)), m.dp);
+    }
+    function metricGoToDate(date) { dateInput.value = date; handleDateChange(); }
+    function setMetricRange(n) { metricRange = n; if (detailOpen()) renderDetail(); }
+    function openMetric(id, focus) {
+      if (id === 'sleep') { openDetail('sleep'); return; }
+      if (!METRICS[id]) return; detailKind = 'metric:' + id; renderDetail(); openSheet('sheet-detail');
+      if (focus) setTimeout(() => { const el = $('detail-metric'); if (el) { el.focus(); el.select && el.select(); } }, 380);
+    }
+
+    // ---------------- chart ----------------
+    function metricChart(m, entries) {
+      const W = 320, H = 176, L = 38, R = 12, T = 14, B = 26, two = m.keys.length === 2;
+      if (!entries.length) return '<div class="empty-msg">No entries in this period yet.</div>';
+      const vals = entries.flatMap(e => two ? [e.v, e.v2] : [e.v]); let lo = Math.min(...vals), hi = Math.max(...vals); const pad = Math.max((hi - lo) * 0.12, m.step * 2); lo -= pad; hi += pad;
+      const t0 = new Date(entries[0].date + 'T00:00:00').getTime(), t1 = new Date(entries[entries.length - 1].date + 'T00:00:00').getTime(), span = Math.max(1, t1 - t0);
+      const X = e => entries.length === 1 ? (L + (W - L - R) / 2) : L + (new Date(e.date + 'T00:00:00').getTime() - t0) / span * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      const line = key => entries.map((e, i) => `${i ? 'L' : 'M'}${X(e).toFixed(1)} ${Y(e[key]).toFixed(1)}`).join(' ');
+      const dots = key => entries.map((e, i) => `<circle cx="${X(e).toFixed(1)}" cy="${Y(e[key]).toFixed(1)}" r="${i === entries.length - 1 ? 4.5 : 2.6}" style="fill:${key === 'v2' ? 'var(--surface)' : m.color}; stroke:${m.color}; stroke-width:${key === 'v2' ? 1.8 : 0}"></circle>`).join('');
+      const grid = [lo + (hi - lo) * 0.08, (lo + hi) / 2, hi - (hi - lo) * 0.08].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--border); stroke-dasharray:3 4"></line><text x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" style="fill:var(--muted); font-size:9.5px">${trimNum(v, m.dp > 1 ? 1 : m.dp)}</text>`).join('');
+      return `<svg viewBox="0 0 ${W} ${H}" class="mchart" role="img" aria-label="${esc(m.label)} trend chart">${grid}
+        ${entries.length > 1 ? `<path d="${line('v')}" style="fill:none; stroke:${m.color}; stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round"></path>` : ''}${two && entries.length > 1 ? `<path d="${line('v2')}" style="fill:none; stroke:${m.color}; stroke-width:1.6; stroke-dasharray:4 3; opacity:.8"></path>` : ''}
+        ${dots('v')}${two ? dots('v2') : ''}
+        <text x="${L}" y="${H - 7}" style="fill:var(--muted); font-size:9.5px">${esc(shortDate(entries[0].date))}</text><text x="${W - R}" y="${H - 7}" text-anchor="end" style="fill:var(--muted); font-size:9.5px">${esc(shortDate(entries[entries.length - 1].date))}</text></svg>`;
+    }
+
+    // ---------------- the per-metric screen ----------------
+    function detailMetric(id) {
+      const m = METRICS[id]; if (!m) return; const d = dateInput.value, all = metricEntries(m, d), two = m.keys.length === 2;
+      const today = metricVal(m, bios[d]), latest = all[all.length - 1], todayE = today ? { ...today } : null;
+      const range = metricRange === 0 ? all : all.filter(e => daysBetween(e.date, d) <= metricRange);
+      const c7 = metricChange(m, all, 7), c30 = metricChange(m, all, 30), recent = all.slice(-7), avg = recent.length ? recent.reduce((s, e) => s + e.v, 0) / recent.length : null;
+      const dateNav = `<div class="dnav"><button type="button" class="icon-btn" onclick="changeDate(-1)" aria-label="Previous day"><svg class="ic"><use href="#i-chev-l"/></svg></button><span>${d === todayStr() ? 'Today' : esc(fmtDateLabel(d))}</span><button type="button" class="icon-btn" onclick="changeDate(1)" aria-label="Next day"><svg class="ic"><use href="#i-chev-r"/></svg></button></div>`;
+      const heroVal = todayE ? fmtMetric(m, todayE) : '—', sub = todayE ? '' : (latest ? `Last: ${fmtMetric(m, latest)} ${m.unit} · ${agoText(latest.date, d)}` : 'Nothing logged yet');
+      const input = (k, n) => `<input type="number" id="detail-metric${n === 2 ? '2' : ''}" inputmode="decimal" step="${m.step}" min="${m.min}" max="${m.max}" value="${today ? trimNum(n === 2 ? today.v2 : today.v, m.dp) : ''}" placeholder="${latest ? trimNum(n === 2 ? latest.v2 : latest.v, m.dp) : (two ? (n === 2 ? '80' : '120') : '')}" aria-label="${esc(m.label)}${two ? (n === 2 ? ' bottom number' : ' top number') : ''}" />`;
+      const stepper = n => `<div class="mstep"><button type="button" class="icon-btn filled" onclick="nudgeMetric('${id}', -1, ${n})" aria-label="Decrease">−</button>${input(0, n)}<button type="button" class="icon-btn filled" onclick="nudgeMetric('${id}', 1, ${n})" aria-label="Increase">+</button></div>`;
+      const ranges = [[30, '30d'], [90, '90d'], [365, '1y'], [0, 'All']].map(([n, l]) => `<button type="button" class="pchip ${metricRange === n ? 'on' : ''}" onclick="setMetricRange(${n})">${l}</button>`).join('');
+      const hist = all.slice().reverse().slice(0, 15);
+      $('detail-title').textContent = m.label;
+      $('detail-body').innerHTML = `<div class="d-hero"><div class="d-big">${heroVal}<small> ${m.unit}</small></div>${dateNav}<div class="muted">${esc(sub)}</div></div>
+        <div class="card"><div class="card-head"><h3>${today ? 'Update entry' : 'Log ' + m.label.toLowerCase()}</h3><span class="item-meta">${d === todayStr() ? 'for today' : 'for ' + esc(fmtDateLabel(d))}</span></div>
+          <div class="${two ? 'bpgrid' : ''}">${stepper(1)}${two ? '<span class="bpsep">/</span>' + stepper(2) : ''}</div>
+          <button type="button" class="btn-primary" style="margin-top:10px;" onclick="saveMetricFromSheet('${id}')">${today ? 'Update' : 'Log'} ${esc(m.label.toLowerCase())}</button>
+          <div class="item-meta" style="margin-top:8px; line-height:1.4;">${esc(m.tip || '')}${m.device ? ' Values from your watch or scale sync in automatically, and anything you log yourself is never overwritten.' : ''}</div></div>
+        <div class="card"><div class="card-head"><h3>Trend</h3><div class="pchips">${ranges}</div></div>${metricChart(m, range)}
+          ${two ? '<div class="item-meta" style="margin-top:4px;">Solid line: top number · dashed line: bottom number</div>' : ''}
+          <div class="row-3 stats" style="margin-top:10px;"><div class="stat"><b>${two ? '—' : signed(c7, m.dp > 1 ? 1 : m.dp)}</b><small>7-day change</small></div><div class="stat"><b>${two ? '—' : signed(c30, m.dp > 1 ? 1 : m.dp)}</b><small>30-day change</small></div><div class="stat"><b>${avg == null || two ? '—' : trimNum(avg, m.dp > 1 ? 1 : m.dp)}</b><small>avg of last ${Math.min(7, all.length) || 7}</small></div></div></div>
+        <div class="card"><div class="card-head"><h3>History</h3><span class="item-meta">${all.length} ${all.length === 1 ? 'entry' : 'entries'}</span></div>
+          ${hist.length ? `<ul>${hist.map(e => `<li onclick="metricGoToDate('${e.date}')" style="cursor:pointer;"><div><div class="item-title">${esc(shortDate(e.date))} <span class="item-meta">· ${esc(agoText(e.date, d))}</span></div><div class="item-meta"><b style="color:var(--text);">${esc(fmtMetric(m, e))} ${m.unit}</b> ${e.src === 'device' ? '<span class="badge badge-pain-ok">Synced</span>' : ''}</div></div>${e.src === 'manual' ? `<button type="button" class="round-btn small danger" aria-label="Remove this entry" onclick="event.stopPropagation(); clearMetric('${id}', '${e.date}')">✕</button>` : ''}</li>`).join('')}</ul>` : '<div class="empty-msg">Your entries will show up here. Tap one to edit that day.</div>'}</div>`;
+    }
+
+    // ---------------- hub: every metric as its own tile ----------------
+    function metricTile(m) {
+      const d = dateInput.value, all = metricEntries(m, d), last = all[all.length - 1], prev = all.length > 1 ? all[all.length - 2] : null;
+      const delta = last && prev && m.keys.length === 1 ? `${signed(last.v - prev.v, m.dp > 1 ? 1 : m.dp)} since last` : '';
+      return `<div class="mtile" role="button" tabindex="0" onclick="openMetric('${m.id}')" aria-label="Open ${esc(m.label)}">
+        <div class="mt-head"><span class="dot" style="background:${m.color}"><svg><use href="#i-${m.icon}"/></svg></span>${esc(m.label)}</div>
+        <div class="mt-val">${last ? esc(fmtMetric(m, last)) : '—'}<small> ${last ? m.unit : ''}</small></div>
+        <div class="item-meta">${last ? esc(agoText(last.date, d)) + (delta ? ' · ' + esc(delta) : '') : 'Not logged yet'}</div>
+        <button type="button" class="mini-btn" onclick="event.stopPropagation(); openMetric('${m.id}', true)">+ Log</button></div>`;
+    }
+    function renderMetricHub() {
+      const el = $('metric-hub'); if (!el) return; const d = dateInput.value, sl = Object.keys(bios).filter(k => k <= d && Number(bios[k] && bios[k].sleep) > 0).sort().pop();
+      const sleepTile = `<div class="mtile" role="button" tabindex="0" onclick="openDetail('sleep')" aria-label="Open sleep"><div class="mt-head"><span class="dot" style="background:var(--sleep)"><svg><use href="#i-moon"/></svg></span>Sleep</div><div class="mt-val">${sl ? esc(trimNum(bios[sl].sleep, 2)) : '—'}<small> ${sl ? 'h' : ''}</small></div><div class="item-meta">${sl ? esc(agoText(sl, d)) : 'Not logged yet'}</div><button type="button" class="mini-btn" onclick="event.stopPropagation(); openDetail('sleep')">+ Log</button></div>`;
+      const body = METRIC_LIST.filter(m => !m.group).map(metricTile), meas = METRIC_LIST.filter(m => m.group === 'measure').map(metricTile);
+      el.innerHTML = `<div class="card"><div class="card-head"><h3>Track</h3><span class="item-meta">Log each one on its own</span></div><div class="mgrid">${body[0]}${body[1]}${sleepTile}${body[2]}${body[3]}</div></div>
+        <div class="card"><div class="card-head"><h3>Measurements</h3><span class="item-meta">inches</span></div><div class="mgrid">${meas.join('')}</div></div>`;
+    }
+
+    // ---------------- the all-at-once check-in form: only write what you actually changed ----------------
+    const BODY_FIELDS = { weight: 'bio-weight', bf: 'bio-bf', waist: 'bio-waist', chest: 'bio-chest', hips: 'bio-hips', arm: 'bio-arm', thigh: 'bio-thigh', sleep: 'bio-sleep', burn: 'bio-burn', steps: 'bio-steps' };
+    let bodySnap = null;
+    function snapBodyForm() { bodySnap = {}; Object.keys(BODY_FIELDS).forEach(k => { bodySnap[k] = $(BODY_FIELDS[k]).value.trim(); }); }
+    function saveBodyForm() {
+      const d = dateInput.value, b = getDayBio(d); b.date = d;
+      // "changed" means different from what the form showed when it was filled in, so a sync that landed meanwhile is never overwritten
+      const changed = k => { const v = $(BODY_FIELDS[k]).value.trim(); return bodySnap ? v !== bodySnap[k] : v !== String(b[k] == null ? '' : b[k]); };
+      ['weight', 'bf', 'waist', 'chest', 'hips', 'arm', 'thigh'].forEach(k => { if (changed(k)) b[k] = $(BODY_FIELDS[k]).value.trim(); });
+      if (changed('sleep')) { const sl = $('bio-sleep').value.trim(); b.sleep = sl; b.sleepManual = typeof b.sleepHealth === 'number' && Math.abs(Number(sl) - b.sleepHealth) > 0.05; }
+      if (changed('burn')) { const n = Number($('bio-burn').value) || 0; b.burn = n; b.burnManual = n > 0 && n !== Number(b.burnHealth || 0); }
+      if (changed('steps')) { const n = Number($('bio-steps').value) || 0; if (typeof b.stepsHealth === 'number') b.stepsManual = Math.max(0, n - b.stepsHealth); b.steps = n; }
+      b.creatine = $('chk-creatine').checked; b.b12 = $('chk-b12').checked; b.elbow = $('chk-elbow').checked; b.knee = $('chk-knee').checked;
+      persist(); syncDayBio(d); render(); closeSheets(); toast('Check-in saved');
     }
 
     // ---------------- Boot ----------------
