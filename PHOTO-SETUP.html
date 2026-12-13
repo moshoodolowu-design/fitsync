@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FitSync Elite — Photo logging setup</title>
+<style>
+:root{--bg:#090d16;--card:#161f30;--text:#e2e8f0;--muted:#94a3b8;--accent:#3b82f6;--green:#10b981;--border:#26334d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.9rem;margin:.2em 0 .4em}h2{font-size:1.35rem;margin:2em 0 .5em;padding-top:.6em;border-top:1px solid var(--border);color:#93c5fd}
+p,li{color:var(--text)}li{margin:.35em 0}a{color:#60a5fa}strong{color:#f8fafc}hr{display:none}
+code{background:#0d1320;border:1px solid var(--border);padding:1px 6px;border-radius:5px;font-size:.88em;word-break:break-word}
+.code{position:relative;margin:12px 0}.code pre{background:#0d1320;border:1px solid var(--border);border-radius:10px;padding:14px;overflow-x:auto;margin:0}
+.code pre code{background:none;border:none;padding:0;font-size:.82rem;line-height:1.5;word-break:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:.75rem;cursor:pointer}
+blockquote{margin:14px 0;padding:10px 14px;background:rgba(16,185,129,.1);border-left:4px solid var(--green);border-radius:6px}blockquote p{margin:.3em 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:12px 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
+.top{position:sticky;top:0;background:rgba(9,13,22,.92);backdrop-filter:blur(6px);padding:8px 18px;border-bottom:1px solid var(--border);font-size:.85rem;color:var(--muted);z-index:5}
+</style></head><body>
+<div class="top">FitSync Elite · step-by-step setup guide · v3.2.0</div>
+<main>
+<h1>Photo logging setup (about 10 minutes, one time)</h1>
+<p>"Snap a meal" lets you take a photo of your food and have an AI estimate the foods, portions and calories. It needs a small private server piece, because the AI key must <strong>never</strong> sit inside the app where anyone could copy it. You'll do three things in a browser: get an AI key, run one SQL block, and paste one function into Supabase.</p>
+<h2>Free or paid? Pick one</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Free: Google Gemini</strong></th>
+<th><strong>Paid: Anthropic Claude</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>Free (Google's free tier)</td>
+<td>Roughly 1 US cent per photo, from credit you add</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>Google sets daily limits on free keys and can change them. If one model runs out, the app tries the next</td>
+<td>Only your credit and your spending cap</td>
+</tr>
+<tr>
+<td>Privacy</td>
+<td><strong>On Google's free tier, Google may use your photos to improve its products.</strong> Switching your Google key to a paid plan turns that off</td>
+<td>Photos are processed under Anthropic's API terms</td>
+</tr>
+<tr>
+<td>Setup</td>
+<td>Just a Google account</td>
+<td>A separate Anthropic account with a card</td>
+</tr>
+</tbody>
+</table>
+<p>Both work the same in the app. You can start free and switch later by changing one secret. I haven't compared the two on accuracy, so try a few meals with each if you can.</p>
+<p><strong>What a daily limit means here.</strong> On top of whatever Google or Anthropic allow, the app gives each person 30 successful photos a day and everyone together 300. A photo that fails on the AI's side doesn't count.</p>
+<hr />
+<h2>Part 1: Get an AI key</h2>
+<h3>Option A: Free (Google Gemini)</h3>
+<ol>
+<li>Go to <strong>aistudio.google.com</strong> and sign in with a Google account.</li>
+<li>Tap <strong>Get API key</strong> (or <strong>API keys</strong>) → <strong>Create API key</strong>.</li>
+<li><strong>Copy the key</strong> and keep it handy for Part 4.</li>
+</ol>
+<h3>Option B: Paid (Anthropic Claude)</h3>
+<ol>
+<li>Go to <strong>platform.claude.com</strong> (also reachable at console.anthropic.com) and create an account. This is separate from the Claude chat app.</li>
+<li>Add a few dollars of credit under <strong>Billing</strong>.</li>
+<li>Under <strong>Limits</strong>, set a <strong>monthly spend limit</strong> (for example $5) as a safety net.</li>
+<li><strong>API keys</strong> → <strong>Create key</strong> → name it <code>fitsync</code> → copy the key (it starts with <code>sk-ant-</code>). You can only see it once.</li>
+</ol>
+<h2>Part 2: Add the daily-limit table in Supabase</h2>
+<ol>
+<li>Open your project at <strong>supabase.com/dashboard</strong>.</li>
+<li>Left menu → <strong>SQL Editor</strong> → <strong>New query</strong>.</li>
+<li>Open <strong><code>photo-setup.sql</code></strong> in your GitHub repo, copy <strong>everything</strong>, paste it in, and tap <strong>Run</strong>.</li>
+<li>You should see "Success. No rows returned". Running it twice is fine.</li>
+</ol>
+<h2>Part 3: Add the function</h2>
+<ol>
+<li>Left menu → <strong>Edge Functions</strong> → <strong>Deploy a new function</strong> → <strong>Via Editor</strong>.</li>
+<li>Name it exactly: <code>food-photo</code></li>
+<li>Delete the sample code in the editor.</li>
+<li>Open <strong><code>supabase/functions/food-photo/index.ts</code></strong> in your GitHub repo, copy <strong>everything</strong>, and paste it into the editor.</li>
+<li>If you see a switch called <strong>"Verify JWT with legacy secret"</strong> (or similar), turn it <strong>off</strong>. The function checks who's signed in by itself, and this switch can wrongly block people on newer projects.</li>
+<li>Tap <strong>Deploy function</strong> and wait for the success message (10 to 30 seconds).</li>
+</ol>
+<h2>Part 4: Give the function your AI key</h2>
+<ol>
+<li><strong>Edge Functions</strong> → <strong>Secrets</strong> (in some versions: <strong>Project Settings → Edge Functions → Secrets</strong>).</li>
+<li><strong>Add new secret</strong>:
+   - Free option: name <code>GEMINI_API_KEY</code>, value = your Google key
+   - Paid option: name <code>ANTHROPIC_API_KEY</code>, value = your Anthropic key</li>
+<li>Save. (If you add both keys, Claude is used unless you also add <code>AI_PROVIDER</code> = <code>gemini</code>.)</li>
+</ol>
+<h2>Part 5: Try it</h2>
+<ol>
+<li>Update the app (v3.4.1) and sign in. Photo logging needs an account.</li>
+<li><strong>Diary → + on a meal → the camera icon</strong> next to the barcode icon.</li>
+<li>Take a photo. In a few seconds you'll see the foods with calories. Fix anything that's off, tap <strong>½× / 1½× / 2×</strong> to adjust a portion, untick anything you didn't eat, then <strong>Log</strong>.</li>
+</ol>
+<hr />
+<h2>Optional settings</h2>
+<p>Add these the same way as the key in Part 4 (all optional):</p>
+<table>
+<thead>
+<tr>
+<th>Secret name</th>
+<th>What it does</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AI_PROVIDER</code></td>
+<td><code>gemini</code> or <code>anthropic</code>. Only needed if you add both keys</td>
+<td>whichever key you added (Claude if both)</td>
+</tr>
+<tr>
+<td><code>GEMINI_MODELS</code></td>
+<td>Gemini models to try, in order, separated by commas</td>
+<td><code>gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite</code></td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_MODEL</code></td>
+<td>Claude model. <code>claude-haiku-5-5</code> is about 10× cheaper, a bit less accurate</td>
+<td><code>claude-sonnet-5-5</code></td>
+</tr>
+<tr>
+<td><code>AI_DAILY_LIMIT</code></td>
+<td>Photos per person per day</td>
+<td>30</td>
+</tr>
+<tr>
+<td><code>AI_GLOBAL_LIMIT</code></td>
+<td>Photos per day across everyone</td>
+<td>300</td>
+</tr>
+</tbody>
+</table>
+<h2>If something goes wrong</h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Photo logging isn't set up on your server yet"</td>
+<td>The function isn't deployed or isn't named <code>food-photo</code>. Redo Part 3.</td>
+</tr>
+<tr>
+<td>"…a GEMINI_API_KEY (free) or ANTHROPIC_API_KEY secret"</td>
+<td>Redo Part 4 and make sure the function was deployed first.</td>
+</tr>
+<tr>
+<td>"…Run photo-setup.sql in Supabase"</td>
+<td>Redo Part 2.</td>
+</tr>
+<tr>
+<td>"Sign in to use photo logging" or "sign-in expired"</td>
+<td>Sign in again. If it keeps happening, turn off the "Verify JWT" switch (Part 3 step 5).</td>
+</tr>
+<tr>
+<td>"The AI key was rejected"</td>
+<td>The key was copied wrong or deleted. Make a new one and update the secret.</td>
+</tr>
+<tr>
+<td>"Google's free limit has been reached for now"</td>
+<td>You've used Google's free allowance for now. Try later (it resets daily), or switch to the paid option.</td>
+</tr>
+<tr>
+<td>"busy or out of credit" (Claude)</td>
+<td>Add credit in your Anthropic account, or try again in a minute.</td>
+</tr>
+<tr>
+<td>"None of the AI model names are available"</td>
+<td>Google renamed its models. Set <code>GEMINI_MODELS</code> to current names from aistudio.google.com.</td>
+</tr>
+<tr>
+<td>"used your 30 photo estimates for today"</td>
+<td>The app's daily limit. It resets at midnight UTC, or raise <code>AI_DAILY_LIMIT</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2>Good to know</h2>
+<ul>
+<li><strong>Estimates, not measurements.</strong> Portions from a photo can be off by 20 to 30 percent or more, especially with sauces, soups and mixed dishes. That's why you review before logging. The more of the plate is visible, the better.</li>
+<li><strong>The "Not quite right?" box</strong> lets you tell the AI what it is (for example "cauliflower rice, not white rice") and re-check.</li>
+<li><strong>Privacy.</strong> The photo goes from your phone to your own Supabase function, then to the AI provider you chose. FitSync doesn't store it. Nobody can use the feature without being signed in, and the limits protect your key.</li>
+<li><strong>Never put an AI key in <code>config.js</code> or anywhere in the app.</strong> It belongs only in the Supabase secret.</li>
+</ul>
+</main>
+<script>
+function copyCode(btn){const t=btn.parentElement.querySelector('code').innerText;
+(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy',1500)},()=>{const r=document.createRange();r.selectNodeContents(btn.parentElement.querySelector('code'));const s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='Select + copy';});}
+</script></body></html>
