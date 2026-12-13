@@ -391,6 +391,16 @@
     .exsteps li { counter-increment: st; display: flex; gap: 10px; align-items: flex-start; background: none; border: none; box-shadow: none; padding: 0; border-radius: 0; }
     .exsteps li::before { content: counter(st); flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .78rem; margin-top: 1px; }
 
+    /* ============ v3.8: in-app how-to videos ============ */
+    .ytlist { display: grid; gap: 10px; margin: 6px 0; }
+    .ytcard { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px; width: 100%; color: var(--text); }
+    .ytthumb { position: relative; display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; background: #000; }
+    .ytthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ytplay { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.5rem; text-shadow: 0 1px 6px rgba(0,0,0,.6); background: linear-gradient(transparent, rgba(0,0,0,.28)); }
+    .yttext { display: grid; gap: 3px; min-width: 0; } .yttext b { font-size: .85rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .yttext small { color: var(--muted); font-size: .74rem; }
+    .ytplaying { display: grid; gap: 4px; } .ytplaying a { text-align: center; color: var(--primary); }
+    .ytframe { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; } .ytframe iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -820,7 +830,7 @@
 
 <details class="help"><summary>Exercise library, how-to guides &amp; videos</summary><div class="help-body"><ul class="plain">
   <li>The <em>Library</em> button (in Train, the lift form and the weekly planner) now searches <strong>873 exercises</strong>. It downloads once, then works offline. Filter by muscle or equipment.</li>
-  <li>Tap the <strong>ⓘ</strong> beside any exercise (in the library, your plan or your logged sets) for demo photos, the muscles it works, step-by-step instructions, and <strong>▶ Watch how-to videos</strong>, which opens YouTube results for that exercise.</li>
+  <li>Tap the <strong>ⓘ</strong> beside any exercise (in the library, your plan or your logged sets) for demo photos, the muscles it works, step-by-step instructions, and <strong>▶ Watch how-to videos</strong>, which opens YouTube results for that exercise. If a YouTube key has been added to <em>config.js</em>, up to three tutorial videos are listed right in the guide; tap one to play it (on Android it opens in YouTube).</li>
   <li>For an exercise you named yourself, FitSync finds the closest library match and says so; the video link always works.</li>
   <li>Photos and instructions come from the free, public-domain Free Exercise DB.</li></ul></div></details>
 
@@ -1075,8 +1085,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.7.0';
+    const APP_VERSION = '3.8.0';
     const CHANGELOG = [
+      { v: '3.8.0', d: '2026-12-16', items: [
+        'How-to videos play inside the exercise guide: add a free YouTube key to config.js and each exercise shows up to three tutorial videos (opened in YouTube on Android, played inline on the web)'
+      ]},
       { v: '3.7.0', d: '2026-12-15', items: [
         'Exercise library grows from about 90 to 873 exercises you can search by name, muscle or equipment, each with demo photos, step-by-step instructions and a one-tap link to how-to videos on YouTube',
         'ⓘ how-to buttons on your planned exercises, your logged sets and every library entry',
@@ -4467,6 +4480,45 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       closeModal();
     }
 
+    // ---------------- in-app how-to videos (switches on when a free YouTube Data API key is in config.js) ----------------
+    const ytKey = () => String((CFG && CFG.YOUTUBE_API_KEY) || '').trim();
+    const YT_PREFIX = 'fse2:yt:', YT_TTL = 90 * 864e5, YT_MAX = 300;
+    const decodeHtml = s => { const t = document.createElement('textarea'); t.innerHTML = String(s == null ? '' : s); return t.value; };
+    const ytCacheKey = name => YT_PREFIX + normName(name).replace(/ /g, '_');
+    function ytCacheGet(name) { try { const c = JSON.parse(localStorage.getItem(ytCacheKey(name)) || 'null'); if (c && Date.now() - c.t < YT_TTL && Array.isArray(c.items) && c.items.length) return c.items; } catch (e) { /* not cached */ } return null; }
+    function ytCachePut(name, items) {                                 // each exercise is looked up once, then remembered, so the free daily quota goes a long way
+      try {
+        localStorage.setItem(ytCacheKey(name), JSON.stringify({ t: Date.now(), items }));
+        const keys = Object.keys(localStorage).filter(k => k.startsWith(YT_PREFIX));
+        if (keys.length > YT_MAX) keys.map(k => { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) { /* old */ } return [k, t]; }).sort((a, b) => a[1] - b[1]).slice(0, keys.length - YT_MAX).forEach(([k]) => localStorage.removeItem(k));
+      } catch (e) { /* storage full: videos just load again next time */ }
+    }
+    const YT_MSG = { quota: 'YouTube’s free daily limit has been reached. Try again tomorrow.', key: 'The YouTube key wasn’t accepted. Check it in config.js.', blocked: 'The YouTube key is restricted to other websites. Add this app’s address to its allowed referrers.',
+      notenabled: 'YouTube Data API v3 isn’t switched on for this key yet.', network: 'Couldn’t reach YouTube. Check your connection.', none: 'No videos found for this exercise.', error: 'YouTube couldn’t load videos right now.' };
+    async function fetchHowToVideos(name) {
+      const key = ytKey(); if (!key) return { status: 'nokey', items: [] };
+      const cached = ytCacheGet(name); if (cached) return { status: 'ok', items: cached, cached: true };
+      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=3&videoEmbeddable=true&safeSearch=strict&relevanceLanguage=en&fields=items(id/videoId,snippet(title,channelTitle))&q=${encodeURIComponent(name + ' exercise proper form tutorial')}&key=${encodeURIComponent(key)}`;
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+      try {
+        const r = await fetch(url, { signal: ctl.signal }), body = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const e = body.error || {}, reason = (((e.errors || [])[0]) || {}).reason || '', text = reason + ' ' + (e.status || '') + ' ' + (e.message || '');
+          return { status: /quota|dailyLimit|rateLimit|RESOURCE_EXHAUSTED/i.test(text) ? 'quota' : /accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(text) ? 'notenabled' : /referer|ipBlocked|API_KEY_HTTP_REFERRER|API_KEY_IP/i.test(text) ? 'blocked' : /keyInvalid|API_KEY_INVALID|API key not valid|badRequest/i.test(text) ? 'key' : 'error', items: [] };
+        }
+        const items = (body.items || []).filter(i => i && i.id && i.id.videoId).map(i => ({ id: String(i.id.videoId).replace(/[^\w-]/g, ''), title: decodeHtml(i.snippet && i.snippet.title).slice(0, 120), channel: decodeHtml(i.snippet && i.snippet.channelTitle).slice(0, 60) }));
+        if (items.length) ytCachePut(name, items);
+        return { status: items.length ? 'ok' : 'none', items };
+      } catch (e) { return { status: 'network', items: [] }; } finally { clearTimeout(timer); }
+    }
+    const videoCards = items => `<div class="ytlist">${items.map(v => `<button type="button" class="ytcard" data-vid="${esc(v.id)}" onclick="playHowTo(this)"><span class="ytthumb"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy" /><span class="ytplay">▶</span></span><span class="yttext"><b>${esc(v.title)}</b><small>${esc(v.channel)}</small></span></button>`).join('')}</div><div class="item-meta center">Tap a video to play it.</div>`;
+    function playHowTo(el) {
+      const id = el.dataset.vid; if (!id) return;
+      if (IS_NATIVE || (CFG && CFG.YOUTUBE_EMBED === false)) { openExternal('https://www.youtube.com/watch?v=' + encodeURIComponent(id)); return; }       // the Android app opens YouTube itself (most reliable there)
+      el.outerHTML = `<div class="ytplaying"><div class="ytframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1" title="How-to video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="item-meta" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">Trouble playing? Open in YouTube</a></div>`;
+    }
+    let guideSeq = 0;
+
     // ---------------- the how-to screen ----------------
     function stopGuideAnim() { if (guideTimer) { clearInterval(guideTimer); guideTimer = null; } }
     function exImgUrl(path, i) { return EXDB_BASES[i || 0] + 'exercises/' + path.split('/').map(encodeURIComponent).join('/'); }
@@ -4487,9 +4539,12 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         ${entry ? `<div style="margin:6px 0;">${badge(exMuscleFor(entry), 'badge-muscle')}${badge(equipLabel(entry.e), 'badge-user')}${badge(entry.l ? entry.l.charAt(0).toUpperCase() + entry.l.slice(1) : '', 'badge-user')}</div>
           <div class="item-meta" style="margin-bottom:8px;"><b>Works:</b> ${esc((entry.p || []).join(', ') || '—')}${(entry.s || []).length ? ` · <b>Also:</b> ${esc(entry.s.join(', '))}` : ''}</div>` : '<div class="notice" style="margin:6px 0;">This exercise isn’t in the library (or you’re offline), but you can still watch videos of it.</div>'}
         ${steps.length ? `<ol class="exsteps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-        <button type="button" class="btn-primary" style="margin-top:6px;" data-vname="${esc(title)}" onclick="watchExercise(this.dataset.vname)">▶ Watch how-to videos</button>
+        ${ytKey() ? '<div class="item-meta" style="font-weight:700; margin:4px 0;">How-to videos</div><div id="ex-videos"><div class="item-meta center" style="padding:8px 0;">Finding videos…</div></div>' : ''}
+        <button type="button" class="${ytKey() ? 'btn-ghost' : 'btn-primary'}" style="margin-top:6px;" data-vname="${esc(title)}" onclick="watchExercise(this.dataset.vname)">${ytKey() ? '▶ More videos on YouTube' : '▶ Watch how-to videos'}</button>
         <div class="item-meta center" style="margin:4px 0 8px;">Opens YouTube search results for “${esc(title)}”.</div>
         <div class="row-2">${lib && entry ? `<button type="button" class="btn-ghost" onclick="openLibrary(libTarget)">‹ Back to library</button>` : '<span></span>'}<button type="button" onclick="closeModal()">Close</button></div>`);
+      const seq = ++guideSeq;
+      if (ytKey()) fetchHowToVideos(title).then(res => { const box = $('ex-videos'); if (!box || seq !== guideSeq) return; box.innerHTML = res.status === 'ok' ? videoCards(res.items) : `<div class="item-meta center" style="padding:6px 0;">${esc(YT_MSG[res.status] || YT_MSG.error)}</div>`; });
       if (imgs.length > 1) { let k = 0; guideTimer = setInterval(() => { const el = $('ex-img'); if (!el) { stopGuideAnim(); return; } k = (k + 1) % imgs.length; el.dataset.try = 0; el.dataset.path = imgs[k]; el.src = exImgUrl(imgs[k]); }, 1000); }
     }
     { const _close = closeModal; closeModal = function () { stopGuideAnim(); guideCtx = null; return _close.apply(this, arguments); }; }
