@@ -1032,8 +1032,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.5.1';
+    const APP_VERSION = '3.5.2';
     const CHANGELOG = [
+      { v: '3.5.2', d: '2026-12-14', items: [
+        'Faster logging: the achievements check and other off-screen work no longer slow down every food you log, and food search results now appear as each source answers instead of waiting for the slowest'
+      ]},
       { v: '3.5.1', d: '2026-12-13', items: [
         'Snap a meal now opens the camera straight away; choosing an existing photo is a smaller link below the search bar, and Retake photo is on every result screen'
       ]},
@@ -2842,6 +2845,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       document.body.dataset.tab = id; window.scrollTo(0, 0);
       if (id === 'train') setSub('train', sub || 'today');          // tapping Train always lands on today’s workout
       if (id === 'progress') setSub('progress', sub || subState.progress);
+      if (id === 'home') renderLazy(dateInput.value);
       if (id === 'more') { if (sub) openMore(sub); else closeMore(); }
     }
     function setSub(group, name) {
@@ -2849,7 +2853,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       document.querySelectorAll(`[data-subgroup="${group}"]`).forEach(p => p.classList.toggle('active', p.dataset.sub === name));
       document.querySelectorAll(`.seg[data-group="${group}"] .seg-btn`).forEach(b => b.classList.toggle('active', b.dataset.sub === name));
       if (group === 'train' && name === 'plan') selectPlannerDay(getSelectedDow());
-      if (group === 'progress') { if (name === 'body') renderPhotos(); drawCharts(); }
+      if (group === 'progress') { if (name === 'body') renderPhotos(); drawCharts(); renderLazy(dateInput.value); }
     }
     function openMore(name) {
       if (currentTab !== 'more') { switchTab('more', name); return; }
@@ -2979,7 +2983,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
 
       renderBioTrend(); initGoalInputs(); populateLiftChartDropdown(); renderWeeklyMuscleTable(); renderWeeklyMacroTable(); updateSyncBadge();
       if (quickMode !== 'saved') renderQuick();
-      renderSleepTile(bio); renderFastTile(); renderActivities(d); renderVitalsPane(d); renderMetricHub(); renderInsights(d); renderAchievements(); if (detailOpen()) renderDetail();
+      renderSleepTile(bio); renderFastTile(); renderActivities(d); renderLazy(d); if (detailOpen()) renderDetail();
       planNativeRemindersSoon();
       if (progressActive()) drawCharts();
       const sub = $('more-account-sub'); if (sub) sub.textContent = uid ? (profile.email || 'Signed in') : (CLOUD_CONFIGURED ? 'Sign in to back up and sync' : 'Local only');
@@ -3227,7 +3231,8 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function computeAchievements() {
       const bioDays = Object.keys(bios).filter(k => bios[k]), sGoal = goals.steps || 8000;
       const stepDays = bioDays.filter(k => (bios[k].steps || 0) >= sGoal).length, waterDays = bioDays.filter(k => (bios[k].water || 0) >= goals.water).length;
-      const proteinDays = [...new Set(meals.map(m => m.date))].filter(d => sumNutr(meals.filter(m => m.date === d)).pro >= goals.pro * 0.9).length;
+      const proByDay = {}; meals.forEach(m => { proByDay[m.date] = (proByDay[m.date] || 0) + (Number(m.pro) || 0); });
+      const proteinDays = Object.values(proByDay).filter(v => v >= goals.pro * 0.9).length;
       const liftDays = [...new Set(lifts.map(l => l.date))], weightLogs = bioDays.filter(k => Number(bios[k].weight) > 0).length;
       const wk = {}; liftDays.forEach(d => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const k = x.toLocaleDateString('en-CA'); wk[k] = (wk[k] || 0) + 1; });
       const bestWeek = Math.max(0, ...Object.values(wk)), fasts = (fasting.history || []).filter(f => f.done).length, bs = bestStreak(), pr = prCount(), wGoal = goals.workouts || 3;
@@ -3242,18 +3247,52 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         A('weight7', '⚖️', 'Consistent', 'Log your weight 7 times', weightLogs, 7), A('fast1', '⏳', 'Fast finisher', 'Complete a fast', fasts, 1)
       ];
     }
-    let achSeen = null;
-    function renderAchievements() {
+    let achSeen = null, achCache = { rev: -1, list: null }, achTimer = null, dataRev = 0;
+    // dataRev goes up every time data is saved, so expensive results can be cached until something actually changes
+    { const _persist = persist; persist = function () { dataRev++; return _persist.apply(this, arguments); }; }
+    // These two were recalculated from your whole history on every redraw; now they're remembered until your data changes.
+    { const _streak = calcStreak; let key = '', val = 0;
+      calcStreak = function () { const k = dataRev + '|' + todayStr() + '|' + meals.length + '|' + lifts.length; if (k !== key) { val = _streak(); key = k; } return val; }; }
+    { let prKey = '', idx = null, byId = null;
+      const index = () => {
+        const k = dataRev + '|' + lifts.length; if (k === prKey && idx) return idx;
+        idx = new Map(); byId = new Map();
+        lifts.forEach(l => { const n = String(l.name).toLowerCase(), v = calc1RM(l.weight, l.reps); byId.set(l.id, n);
+          const e = idx.get(n) || { n: 0, best: -Infinity, bestId: null, second: -Infinity }; e.n++;
+          if (v > e.best) { e.second = e.best; e.best = v; e.bestId = l.id; } else if (v > e.second) e.second = v; idx.set(n, e); });
+        prKey = k; return idx;
+      };
+      isAllTimePR = function (name, cur, id) {                           // same answer as before: is this set better than every OTHER set of this exercise?
+        const n = String(name).toLowerCase(), e = index().get(n); if (!e) return true;
+        const self = byId.get(id) === n, others = e.n - (self ? 1 : 0); if (others <= 0) return true;
+        return cur > (self && e.bestId === id ? e.second : e.best);
+      }; }
+    function getAchievements() { if (!achCache.list || achCache.rev !== dataRev) achCache = { rev: dataRev, list: computeAchievements() }; return achCache.list; }
+    function renderAchievementGrid() {                                    // only drawn when the Overview tab is open
       const grid = $('ach-grid'); if (!grid) return;
-      const list = computeAchievements(), unlocked = list.filter(a => a.unlocked);
+      const list = getAchievements(), unlocked = list.filter(a => a.unlocked);
       $('ach-count').textContent = `${unlocked.length} of ${list.length} unlocked`;
       grid.innerHTML = list.map(a => `<div class="ach ${a.unlocked ? 'on' : ''}"><div class="ach-top"><span class="em">${a.icon}</span>${a.unlocked ? `<span class="ach-check">${ic('check')}</span>` : ''}</div><b>${esc(a.title)}</b><small>${esc(a.desc)}</small><div class="progress-bg"><div class="progress-fill" style="width:${Math.round(a.progress / a.target * 100)}%; background:${a.unlocked ? 'var(--good)' : 'var(--primary)'};"></div></div><small>${a.unlocked ? 'Unlocked' : `${a.progress} / ${a.target}`}</small></div>`).join('');
-      const ids = unlocked.map(a => a.id);
+    }
+    function checkAchievements() {                                        // celebrates new unlocks; runs in the background, never while you're logging
+      const unlocked = getAchievements().filter(a => a.unlocked), ids = unlocked.map(a => a.id);
       if (achSeen === null) { try { achSeen = JSON.parse(localStorage.getItem(sk('achSeen')) || 'null'); } catch (e) { achSeen = null; } }
       if (achSeen === null) { achSeen = ids; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); return; }       // first run: don't celebrate old history
       const fresh = unlocked.filter(a => !achSeen.includes(a.id));
-      if (fresh.length) { achSeen = [...new Set([...achSeen, ...ids])]; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); setTimeout(() => toast(`🏆 Achievement unlocked: ${fresh[0].title}`), 700); }
+      if (fresh.length) { achSeen = [...new Set([...achSeen, ...ids])]; localStorage.setItem(sk('achSeen'), JSON.stringify(achSeen)); toast(`🏆 Achievement unlocked: ${fresh[0].title}`); }
     }
+    function scheduleAchievementCheck() {
+      clearTimeout(achTimer);
+      achTimer = setTimeout(() => { const run = () => { checkAchievements(); if (currentTab === 'progress' && subState.progress === 'overview') renderAchievementGrid(); }; (window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 2500 }) : run()); }, 1200);
+    }
+    // Draw only what's on screen. Everything else is drawn the moment you open it.
+    function renderLazy(d) {
+      d = d || dateInput.value;
+      if (currentTab === 'home') renderInsights(d);
+      if (currentTab === 'progress') { const sub = subState.progress; if (sub === 'body') renderMetricHub(); else if (sub === 'vitals') renderVitalsPane(d); else if (sub === 'overview') renderAchievementGrid(); }
+      scheduleAchievementCheck();
+    }
+    const renderAchievements = () => { renderAchievementGrid(); scheduleAchievementCheck(); };
 
     // ====================================================================
     // v3.2 — Samsung Health & other apps through Health Connect (Capgo plugin "Health")
@@ -3767,33 +3806,41 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         per100: { cals: n.ENERC_KCAL, pro: n.PROCNT || 0, carb: n.CHOCDF || 0, fat: n.FAT || 0, fib: n.FIBTG || 0, sugar: 0, sodium: 0, iron: 0, calcium: 0, b12: 0 }, servingG: null, servingText: '', portions: portions.slice(0, 8) };
     }
 
-    // --- search across every source at once ---
+    // --- search every source at once; results appear as each one answers (a slow source never holds up the rest) ---
+    let searchSeq = 0;
+    function prefetchPortions(items) {                                    // quietly warm up serving sizes for the top results so they're ready when you tap
+      if (!CFG.USDA_API_KEY) return;                                      // the shared test key is too limited to spend on guesses
+      items.filter(f => f.fdcId && !f.portions).slice(0, 3).forEach(f => { loadPortions(f).catch(() => {}); });
+    }
     async function searchFoods() {
       const q = $('food-search').value.trim(), st = $('food-search-status');
       if (q.length < 2) { st.textContent = 'Type at least 2 letters.'; return; }
       const local = localFoodMatches(q);
       if (!navigator.onLine) { foodResults = local; st.textContent = local.length ? 'Offline — showing your own foods only.' : 'Offline — online search is unavailable.'; renderFoodResults(); return; }
-      st.textContent = 'Searching…'; $('food-search-results').innerHTML = '';
+      const my = ++searchSeq; foodResults = [...local]; renderFoodResults(); st.textContent = 'Searching…';    // your own foods show instantly
       const enc = encodeURIComponent(q), ed = edamamKeys();
       const jobs = [
-        ['USDA', fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=10&dataType=Foundation,SR%20Legacy&api_key=${usdaKey()}`)],
-        ['USDA brands', fetchJson(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=8&dataType=Branded&api_key=${usdaKey()}`)],
-        ['Open Food Facts', fetchJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=10&fields=${OFF_FIELDS}`)]
+        { name: 'USDA', url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=10&dataType=Foundation,SR%20Legacy&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaToFood), prefetch: true }
       ];
-      if (ed) jobs.push(['Edamam', fetchJson(`https://api.edamam.com/api/food-database/v2/parser?app_id=${encodeURIComponent(ed.id)}&app_key=${encodeURIComponent(ed.key)}&ingr=${enc}&nutrition-type=logging`)]);
-      const settled = await Promise.allSettled(jobs.map(j => j[1])), by = {}, failed = [];
-      settled.forEach((r, i) => { if (r.status === 'fulfilled') by[jobs[i][0]] = r.value; else failed.push({ name: jobs[i][0], why: String((r.reason && r.reason.message) || r.reason) }); });
-      const res = [...local];
-      ((by.USDA && by.USDA.foods) || []).forEach(f => { const x = usdaToFood(f); if (x) res.push(x); });
-      ((by.Edamam && by.Edamam.hints) || []).slice(0, 6).forEach(h => { const x = edamamToFood(h); if (x) res.push(x); });
-      ((by['USDA brands'] && by['USDA brands'].foods) || []).forEach(f => { const x = usdaBrandedToFood(f); if (x) res.push(x); });
-      ((by['Open Food Facts'] && by['Open Food Facts'].products) || []).forEach(p => { const x = offToFood(p); if (x) res.push(x); });
-      foodResults = res;
-      const limited = failed.some(f => /429/.test(f.why) && /USDA/.test(f.name));
-      st.textContent = (res.length ? `${res.length} result${res.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.'))
-        + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
-        + (limited ? ' The shared USDA test key is rate-limited; add your own free key in config.js.' : '') + (by.Edamam && (by.Edamam.hints || []).length ? ' Includes data from Edamam.' : '');
-      renderFoodResults();
+      if (ed) jobs.push({ name: 'Edamam', url: `https://api.edamam.com/api/food-database/v2/parser?app_id=${encodeURIComponent(ed.id)}&app_key=${encodeURIComponent(ed.key)}&ingr=${enc}&nutrition-type=logging`, map: j => (j.hints || []).slice(0, 6).map(edamamToFood) });
+      jobs.push({ name: 'USDA brands', url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=8&dataType=Branded&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaBrandedToFood) });
+      jobs.push({ name: 'Open Food Facts', url: `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=10&fields=${OFF_FIELDS}`, map: j => (j.products || []).map(offToFood) });
+      const waiting = new Set(jobs.map(j => j.name)), failed = []; let edamamUsed = false;
+      const status = () => {
+        if (waiting.size) { st.textContent = `${foodResults.length} result${foodResults.length === 1 ? '' : 's'} so far… still checking ${[...waiting].join(', ')}`; return; }
+        const limited = failed.some(f => /429/.test(f.why) && /USDA/.test(f.name));
+        st.textContent = (foodResults.length ? `${foodResults.length} result${foodResults.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.'))
+          + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
+          + (limited ? ' The shared USDA test key is rate-limited; add your own free key in config.js.' : '') + (edamamUsed ? ' Includes data from Edamam.' : '');
+      };
+      await Promise.all(jobs.map(async job => {
+        try {
+          const j = await fetchJson(job.url, 9000); if (my !== searchSeq) return;                  // a newer search replaced this one
+          const items = job.map(j).filter(Boolean);
+          if (items.length) { if (job.name === 'Edamam') edamamUsed = true; foodResults.push(...items); renderFoodResults(); if (job.prefetch) prefetchPortions(items); }
+        } catch (e) { if (my === searchSeq) failed.push({ name: job.name, why: String((e && e.message) || e) }); }
+        finally { if (my === searchSeq) { waiting.delete(job.name); status(); } }
+      }));
     }
 
     // --- portion picker: standard serving sizes first, grams/ounces always available ---
