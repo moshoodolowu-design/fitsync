@@ -1,5 +1,5 @@
 // FitSync Elite service worker — app-shell caching for offline use.
-const CACHE = 'fitsync-v3.8.0';
+const CACHE = 'fitsync-v3.8.1';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest',
                './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Same-origin files + the pinned Supabase library: stale-while-revalidate.
-  if (url.origin === self.location.origin || url.hostname === 'cdn.jsdelivr.net') {
+  if (url.origin === self.location.origin || (url.hostname === 'cdn.jsdelivr.net' && /supabase/i.test(url.pathname))) {      // only the app files and the pinned Supabase library; exercise photos stay out of the offline cache
     e.respondWith(
       caches.match(req).then(hit => {
         const net = fetch(req).then(r => {
