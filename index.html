@@ -365,6 +365,22 @@
     .mstep { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; } .mstep input { text-align: center; font-size: 1.3rem; font-weight: 700; min-width: 0; }
     .bpgrid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; } .bpgrid .mstep { grid-template-columns: 1fr; } .bpgrid .mstep .icon-btn { display: none; } .bpsep { font-size: 1.5rem; font-weight: 800; color: var(--muted); }
 
+    /* ============ v3.6: customisable Home ============ */
+    .home-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .home-cards > * { min-width: 0; } .home-cards .hcard.full, .home-cards .hcard.lone { grid-column: 1 / -1; } .home-cards .hcard.hhidden { display: none; }
+    .home-cards .chips-row { margin: 0; }
+    .home-foot { text-align: center; margin: 14px 0 4px; } .home-foot .btn-text { font-size: .85rem; }
+    .hrow2 { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px 10px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 10px; margin-bottom: 8px; }
+    .hrow2.off { opacity: .6; } .hrow2.off .li-ic { filter: grayscale(1); }
+    .hrow2.dragging { box-shadow: 0 10px 28px rgba(15,23,42,.28); border-color: var(--primary); opacity: 1; position: relative; z-index: 2; }
+    .hrow2 .drag { touch-action: none; cursor: grab; background: none; border: none; color: var(--muted); font-size: 1.2rem; font-weight: 800; letter-spacing: -.12em; padding: 8px 6px; width: auto; min-height: 40px; }
+    .hrow2 .li-ic { width: 34px; height: 34px; }
+    .hr-main { min-width: 0; } .hr-title { font-weight: 700; font-size: .95rem; } .hr-sub { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hr-switch { position: relative; width: 46px; height: 28px; display: inline-block; margin: 0; flex: none; } .hr-switch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+    .hr-switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--track); transition: background .15s; } .hr-switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .hr-switch input:checked + span { background: var(--primary); } .hr-switch input:checked + span::after { transform: translateX(18px); }
+    .hr-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; padding-left: 4px; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -440,12 +456,12 @@
 <!-- ======================= HOME ======================= -->
 <main>
 <section class="page active" id="page-home">
-  <div class="chips-row">
+  <div class="home-cards" id="home-cards">
+  <div class="chips-row hcard full" data-card="chips">
     <button class="streak-badge" id="streak-badge" onclick="switchTab('progress','overview')">🔥 0 days</button>
     <button class="score-badge" id="score-badge" onclick="openDetail('readiness')">⚡ Readiness 92%</button>
   </div>
-  <div class="stack">
-    <div class="card hero tap" data-go="diary" role="button" tabindex="0" aria-label="Open food diary">
+    <div class="card hero tap hcard full" data-card="calories" data-go="diary" role="button" tabindex="0" aria-label="Open food diary">
       <div class="ring-box" data-ring="cal-arc" data-size="150" data-sw="15" data-color="var(--cal)">
         <div class="ring-center"><b id="ring-rem">0</b><small id="ring-rem-label">kcal left</small></div>
       </div>
@@ -456,7 +472,7 @@
       </div>
     </div>
 
-    <div class="card tap" data-go="nutrition" role="button" tabindex="0" aria-label="Open nutrition details">
+    <div class="card tap hcard full" data-card="macros" data-go="nutrition" role="button" tabindex="0" aria-label="Open nutrition details">
       <div class="macros">
         <div class="macro"><small>Protein</small><div class="progress-bg"><div class="progress-fill pro-bar" id="pro-bar"></div></div><b><span id="pro-val">0</span></b><small>/ <span id="pro-goal">0</span> g</small></div>
         <div class="macro"><small>Carbs</small><div class="progress-bg"><div class="progress-fill carb-bar" id="carb-bar"></div></div><b><span id="carb-val">0</span></b><small>/ <span id="carb-goal">0</span> g</small></div>
@@ -465,58 +481,53 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card hcard full" data-card="insights">
       <div class="card-head"><h3>Insights</h3><span class="item-meta">Based on your day</span></div>
       <div id="home-insights"></div>
     </div>
 
-    <div class="grid-2">
-      <div class="card tile tap" data-go="steps" role="button" tabindex="0" aria-label="Open steps details">
+      <div class="card tile tap hcard" data-card="steps" data-go="steps" role="button" tabindex="0" aria-label="Open steps details">
         <div class="tile-head"><span class="dot" style="background:var(--steps)"><svg><use href="#i-steps"/></svg></span>Steps</div>
         <div class="tile-ring"><div class="ring-box" data-ring="steps-arc" data-size="104" data-sw="11" data-color="var(--steps)"><div class="ring-center"><b id="steps-val">0</b><small>of <span id="steps-goal">8,000</span></small></div></div></div>
         <div class="tile-foot" id="steps-src">Daily steps</div>
         <div class="tile-actions"><button class="mini-btn" onclick="addSteps(1000)">+1k</button><button class="mini-btn" id="steps-sync-btn" style="display:none" onclick="syncHealth(true)">Sync</button></div>
       </div>
-      <div class="card tile tap" data-go="water" role="button" tabindex="0" aria-label="Open water details">
+      <div class="card tile tap hcard" data-card="water" data-go="water" role="button" tabindex="0" aria-label="Open water details">
         <div class="tile-head"><span class="dot" style="background:var(--water)"><svg><use href="#i-drop"/></svg></span>Water</div>
         <div class="tile-ring"><div class="ring-box" data-ring="water-arc" data-size="104" data-sw="11" data-color="var(--water)"><div class="ring-center"><b><span id="water-val">0</span></b><small>of <span id="water-goal">2500</span> ml</small></div></div></div>
         <div class="tile-foot"><span id="water-pct">0</span>% of goal</div>
         <div class="tile-actions"><button class="mini-btn" onclick="addWater(250)">+250</button><button class="mini-btn" onclick="addWater(500)">+500</button></div>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div class="card tile tap" id="tile-workout" data-go="train" role="button" tabindex="0" aria-label="Open workout">
+      <div class="card tile tap hcard" data-card="workout" id="tile-workout" data-go="train" role="button" tabindex="0" aria-label="Open workout">
         <div class="tile-head"><span class="dot" style="background:var(--workout)"><svg><use href="#i-dumbbell"/></svg></span>Workout</div>
         <div id="tile-workout-body"></div>
         <div class="item-meta" id="tile-workout-extra"></div>
       </div>
-      <div class="card tile tap" id="tile-body" data-go="weight" role="button" tabindex="0" aria-label="Open weight">
+      <div class="card tile tap hcard" data-card="weight" id="tile-body" data-go="weight" role="button" tabindex="0" aria-label="Open weight">
         <div class="tile-head"><span class="dot" style="background:var(--body)"><svg><use href="#i-scale"/></svg></span>Weight</div>
         <div id="tile-body-body"></div>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div class="card tile tap" data-go="sleep" role="button" tabindex="0" aria-label="Open sleep details">
+      <div class="card tile tap hcard" data-card="sleep" data-go="sleep" role="button" tabindex="0" aria-label="Open sleep details">
         <div class="tile-head"><span class="dot" style="background:var(--sleep)"><svg><use href="#i-moon"/></svg></span>Sleep</div>
         <div class="tile-big" id="sleep-big">—</div>
         <div class="item-meta" id="sleep-sub">Tap to log last night</div>
         <div class="progress-bg"><div class="progress-fill" id="sleep-bar" style="background:var(--sleep)"></div></div>
       </div>
-      <div class="card tile tap" data-go="fast" role="button" tabindex="0" aria-label="Open fasting timer">
+      <div class="card tile tap hcard" data-card="fasting" data-go="fast" role="button" tabindex="0" aria-label="Open fasting timer">
         <div class="tile-head"><span class="dot" style="background:var(--warn)"><svg><use href="#i-timer"/></svg></span>Fasting</div>
         <div id="fast-body"></div>
       </div>
-    </div>
 
-    <div class="card tap" data-go="week" role="button" tabindex="0" aria-label="Open weekly progress">
+    <div class="card tap hcard full" data-card="week" data-go="week" role="button" tabindex="0" aria-label="Open weekly progress">
       <div class="card-head"><h3>This week</h3><span class="btn-text" style="padding:0;">Progress ›</span></div>
       <div id="home-week"></div>
     </div>
   </div>
+  <div id="home-empty" class="card center" style="display:none; margin-top:12px;"><div class="empty-msg">Your Home is empty.</div><button type="button" class="btn-primary" onclick="openHomeEditor()">Add cards</button></div>
+  <div class="home-foot"><button type="button" class="btn-text" onclick="openHomeEditor()">Customize Home</button></div>
 </section>
-
 <!-- ======================= DIARY ======================= -->
 <section class="page" id="page-diary">
   <div class="stack">
@@ -777,6 +788,7 @@
     <div class="card"><div class="card-head"><h3>Theme</h3></div>
       <div class="seg wide" style="margin-bottom:0;" id="theme-seg"><button class="seg-btn" data-theme-opt="auto" onclick="applyTheme('auto')">Auto</button><button class="seg-btn" data-theme-opt="light" onclick="applyTheme('light')">Light</button><button class="seg-btn" data-theme-opt="dark" onclick="applyTheme('dark')">Dark</button></div>
       <p class="item-meta" style="margin-top:10px;">Auto follows your phone’s light or dark setting.</p></div>
+    <div class="card"><div class="card-head"><h3>Home screen</h3></div><p class="item-meta" style="margin-bottom:10px;">Choose which cards show on Home, drag them into the order you like, or swap them for others.</p><button type="button" class="btn-primary" onclick="openHomeEditor()">Customize Home</button></div>
   </div>
   <div class="subpage" id="more-help">
     <div class="subpage-head"><button class="icon-btn" onclick="closeMore()" aria-label="Back"><svg class="ic"><use href="#i-chev-l"/></svg></button><h2>Help &amp; what’s new</h2></div>
@@ -795,6 +807,14 @@
   <li><strong>Achievements</strong> (Progress → Overview) unlock as you build streaks, set records, hit step and water goals and more. New ones pop up as a message.</li>
   <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
+
+<details class="help"><summary>Customizing the Home screen</summary><div class="help-body"><ul class="plain">
+  <li>Tap <em>Customize Home</em> at the bottom of Home (or <em>More → Appearance</em>) to change your dashboard.</li>
+  <li><strong>Reorder:</strong> drag the ⋮⋮ handle, or use the ▲ Up and ▼ Down buttons.</li>
+  <li><strong>Remove or add:</strong> switch a card off to hide it, and back on to show it again. Hidden cards are listed too, so nothing is lost.</li>
+  <li><strong>Resize:</strong> small cards sit two to a row; tap <em>Half width / Full width</em> to make one span the whole row.</li>
+  <li><strong>Swap:</strong> tap <em>Swap</em> to replace a card with another one that is currently hidden, such as body fat, resting heart rate or blood pressure.</li>
+  <li><em>Reset to default</em> puts everything back. Your layout is saved on your account, so it follows you to other devices.</li></ul></div></details>
 
 <details class="help"><summary>Tracking weight, body fat &amp; measurements</summary><div class="help-body"><ul class="plain">
   <li>Every metric has its own screen, so you can log just your weight (or just body fat, waist, resting heart rate or blood pressure) without touching anything else. Find them under <em>Progress → Body → Track</em>, in the <em>+</em> menu, or by tapping the Weight tile on Home.</li>
@@ -877,6 +897,12 @@
 
 <!-- ======================= SHEETS ======================= -->
 <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheets()"></div>
+
+<section class="sheet" id="sheet-home" aria-hidden="true" role="dialog" aria-label="Customize Home">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head"><h3>Customize Home</h3><button type="button" class="btn-text" onclick="closeSheets()">Done</button></div>
+  <div class="sheet-body" id="home-editor"></div>
+</section>
 
 <section class="sheet" id="sheet-detail" aria-hidden="true" role="dialog" aria-label="Details">
   <div class="sheet-grab"></div>
@@ -1032,8 +1058,13 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.5.2';
+    const APP_VERSION = '3.6.0';
     const CHANGELOG = [
+      { v: '3.6.0', d: '2026-12-15', items: [
+        'Customize Home: show or hide any card, drag to reorder, make a small card full width, or swap one for another',
+        'New Home cards for body fat, resting heart rate, blood pressure and each measurement, each with a quick log button',
+        'Your layout is saved on your account, so it follows you to other devices'
+      ]},
       { v: '3.5.2', d: '2026-12-14', items: [
         'Faster logging: the achievements check and other off-screen work no longer slow down every food you log, and food search results now appear as each source answers instead of waiting for the slowest'
       ]},
@@ -1270,7 +1301,7 @@
       savedMeals = load('savedMeals', []); workoutTemplates = load('workoutTemplates', []);
       reminders = Object.assign(defaultReminders(), load('reminders', {}));
       healthCfg = Object.assign({ on: false, calories: false, origin: '', custom: '', last: 0, msg: '' }, load('health', {}));
-      fasting = Object.assign(defaultFasting(), load('fasting', {})); achSeen = null;
+      fasting = Object.assign(defaultFasting(), load('fasting', {})); achSeen = null; homeLayout = load('homeLayout', null);
       activities = load('activities', []); vitals = load('vitals', {});
       healthCfg = Object.assign({ stepsSrc: '', srcCheck: null }, healthCfg); healthCfg.cats = Object.assign({ steps: true, sleep: false, workouts: false, heart: false, body: false, vitals: false }, healthCfg.cats || {});
     }
@@ -1345,7 +1376,7 @@
       meals.forEach(queueMeal); lifts.forEach(queueLift);
       Object.keys(bios).forEach(d => { if (bios[d]) syncDayBio(d); });
       syncGoals(); syncSchedule(); syncPresets();
-      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders); queueState('fasting', fasting); queueState('activities', activities); queueState('vitals', vitals);
+      queueState('saved_meals', savedMeals); queueState('workout_templates', workoutTemplates); queueState('reminders', reminders); queueState('fasting', fasting); queueState('activities', activities); queueState('vitals', vitals); queueState('homeLayout', homeNow());
     }
 
     async function processOutbox() {
@@ -1419,6 +1450,7 @@
         else if (r.key === 'workout_templates' && Array.isArray(r.payload)) workoutTemplates = r.payload;
         else if (r.key === 'reminders' && r.payload) reminders = Object.assign(defaultReminders(), r.payload);
         else if (r.key === 'fasting' && r.payload) fasting = Object.assign(defaultFasting(), r.payload);
+        else if (r.key === 'homeLayout' && r.payload) homeLayout = r.payload;
         else if (r.key === 'activities' && Array.isArray(r.payload)) activities = r.payload;
         else if (r.key === 'vitals' && r.payload) vitals = r.payload;
         else if (r.key.startsWith('bio_') && r.payload) bios[r.key.slice(4)] = r.payload;
@@ -2042,7 +2074,7 @@
 
     // ---------------- Backup ----------------
     function exportBackup() {
-      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders, fasting, activities, vitals }, null, 2), 'application/json', false);
+      downloadText(`fitsync_backup_${dateInput.value}.json`, JSON.stringify({ app: 'fitsync-elite', version: APP_VERSION, goals, meals, lifts, bios, presets, weeklySchedule, savedMeals, workoutTemplates, reminders, fasting, activities, vitals, homeLayout }, null, 2), 'application/json', false);
     }
     function importBackup(ev) {
       const file = ev.target.files[0]; if (!file) return;
@@ -2057,7 +2089,7 @@
           if (Array.isArray(d.savedMeals)) savedMeals = d.savedMeals; if (Array.isArray(d.workoutTemplates)) workoutTemplates = d.workoutTemplates;
           if (d.reminders) reminders = Object.assign(defaultReminders(), d.reminders);
           if (d.fasting) fasting = Object.assign(defaultFasting(), d.fasting);
-          if (Array.isArray(d.activities)) activities = d.activities; if (d.vitals) vitals = d.vitals;
+          if (Array.isArray(d.activities)) activities = d.activities; if (d.vitals) vitals = d.vitals; if (d.homeLayout) homeLayout = d.homeLayout;
           persist(); save('reminders', reminders); renderAllUi(); if (uid) enqueueAllLocal(); toast('Backup restored');
         } catch (err) { alert('Invalid JSON backup file.'); }
         ev.target.value = '';
@@ -2776,7 +2808,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // ====================================================================
     const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
     const PAGES = ['home', 'diary', 'train', 'progress', 'more'];
-    const SHEETS = ['sheet-add', 'sheet-food', 'sheet-lift', 'sheet-body', 'sheet-detail'];
+    const SHEETS = ['sheet-add', 'sheet-food', 'sheet-lift', 'sheet-body', 'sheet-detail', 'sheet-home'];
     const TAB_ALIAS = { meals: 'diary', lifts: 'train', planner: 'train', charts: 'progress', health: 'progress', squad: 'more' };
     const subState = { train: 'today', progress: 'overview' };
     let currentTab = 'home', moreOpen = null;
@@ -2996,7 +3028,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       $('timer-display').textContent = t; $('timer-pill-time').textContent = t; $('timer-pill').style.display = remSecs > 0 ? 'flex' : 'none';
     }
 
-    function initUi() { initRings(); initTheme(); initCards(); setInterval(fastTick, 30000); $('app-version').textContent = 'v' + APP_VERSION; }
+    function initUi() { initRings(); initTheme(); initCards(); ensureHomeMetricCards(); setInterval(fastTick, 30000); $('app-version').textContent = 'v' + APP_VERSION; }
 
     // ====================================================================
     // v3.1 — tappable cards, detail screens, insights, fasting, achievements, undo
@@ -3038,6 +3070,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
 
     // ---------------- Tappable cards ----------------
     function goCard(go) {
+      if (String(go).startsWith('metric:')) { openMetric(String(go).slice(7)); return; }
       const map = { diary: () => switchTab('diary'), nutrition: () => switchTab('progress', 'nutrition'), steps: () => openDetail('steps'), water: () => openDetail('water'),
         sleep: () => openDetail('sleep'), fast: () => openDetail('fast'), train: () => switchTab('train'), body: () => switchTab('progress', 'body'), weight: () => openMetric('weight'), week: () => switchTab('progress', 'overview') };
       (map[go] || (() => {}))();
@@ -3288,7 +3321,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // Draw only what's on screen. Everything else is drawn the moment you open it.
     function renderLazy(d) {
       d = d || dateInput.value;
-      if (currentTab === 'home') renderInsights(d);
+      if (currentTab === 'home') { syncHomeLayout(); if (homeCardVisible('insights')) renderInsights(d); renderHomeMetricTiles(); }
       if (currentTab === 'progress') { const sub = subState.progress; if (sub === 'body') renderMetricHub(); else if (sub === 'vitals') renderVitalsPane(d); else if (sub === 'overview') renderAchievementGrid(); }
       scheduleAchievementCheck();
     }
@@ -4190,6 +4223,138 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       if (changed('steps')) { const n = Number($('bio-steps').value) || 0; if (typeof b.stepsHealth === 'number') b.stepsManual = Math.max(0, n - b.stepsHealth); b.steps = n; }
       b.creatine = $('chk-creatine').checked; b.b12 = $('chk-b12').checked; b.elbow = $('chk-elbow').checked; b.knee = $('chk-knee').checked;
       persist(); syncDayBio(d); render(); closeSheets(); toast('Check-in saved');
+    }
+
+    // ====================================================================
+    // v3.6 — customise Home: show or hide cards, drag to reorder, make a tile full width, or swap one card for another.
+    // The layout is saved on this device and (when signed in) follows your account.
+    // ====================================================================
+    const HOME_CARDS = [
+      { id: 'chips', label: 'Streak & readiness', desc: 'Your logging streak and today’s readiness', icon: 'flame', color: 'var(--warn)', sizes: ['full'], def: 'full', on: true },
+      { id: 'calories', label: 'Calories', desc: 'Calories left, eaten and goal', icon: 'book', color: 'var(--cal)', sizes: ['full'], def: 'full', on: true },
+      { id: 'macros', label: 'Macros', desc: 'Protein, carbs, fat and fiber today', icon: 'chart', color: 'var(--fat)', sizes: ['full'], def: 'full', on: true },
+      { id: 'insights', label: 'Insights', desc: 'Tips based on your day', icon: 'check', color: 'var(--good)', sizes: ['full'], def: 'full', on: true },
+      { id: 'steps', label: 'Steps', desc: 'Daily steps and goal', icon: 'steps', color: 'var(--steps)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'water', label: 'Water', desc: 'Water today with quick add', icon: 'drop', color: 'var(--water)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'workout', label: 'Workout', desc: 'Today’s plan and sets', icon: 'dumbbell', color: 'var(--workout)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'weight', label: 'Weight', desc: 'Latest weight and change', icon: 'scale', color: 'var(--body)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'sleep', label: 'Sleep', desc: 'Last night’s sleep', icon: 'moon', color: 'var(--sleep)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'fasting', label: 'Fasting', desc: 'Intermittent fasting timer', icon: 'timer', color: 'var(--warn)', sizes: ['half', 'full'], def: 'half', on: true },
+      { id: 'week', label: 'This week', desc: 'Days logged, workouts, average calories', icon: 'cal', color: 'var(--primary)', sizes: ['full'], def: 'full', on: true },
+      // extra cards you can add: each body metric on its own
+      ...['bf', 'restHr', 'bp', 'waist', 'chest', 'hips', 'arm', 'thigh'].map(k => ({ id: 'm:' + k, metric: k, label: (METRICS[k] || {}).label || k, desc: 'Latest value with a quick log button', icon: (METRICS[k] || {}).icon || 'target', color: (METRICS[k] || {}).color || 'var(--primary)', sizes: ['half', 'full'], def: 'half', on: false }))
+    ];
+    const HOME_BY_ID = Object.fromEntries(HOME_CARDS.map(c => [c.id, c]));
+    let homeLayout = null, homeApplied = '';
+
+    const defaultHomeLayout = () => ({ v: 1, order: HOME_CARDS.map(c => c.id), hidden: HOME_CARDS.filter(c => !c.on).map(c => c.id), sizes: {} });
+    function normalizeHomeLayout(raw) {                              // tolerate old, partial or damaged saves, and cards added in later versions
+      const d = defaultHomeLayout(); if (!raw || typeof raw !== 'object') return d;
+      const seen = new Set(), order = [];
+      (Array.isArray(raw.order) ? raw.order : []).forEach(id => { if (HOME_BY_ID[id] && !seen.has(id)) { seen.add(id); order.push(id); } });
+      const hidden = new Set((Array.isArray(raw.hidden) ? raw.hidden : []).filter(id => HOME_BY_ID[id]));
+      d.order.forEach(id => { if (!seen.has(id)) { order.push(id); if (!HOME_BY_ID[id].on) hidden.add(id); } });          // a card added in a new version appears at the end
+      const sizes = {}; Object.keys(raw.sizes || {}).forEach(id => { const c = HOME_BY_ID[id]; if (c && c.sizes.includes(raw.sizes[id])) sizes[id] = raw.sizes[id]; });
+      return { v: 1, order, hidden: [...hidden], sizes };
+    }
+    const homeChecked = new WeakSet();                                // layouts we've already cleaned: reading never makes a new copy, so edits can't land on a stale one
+    const adoptHome = obj => { homeLayout = normalizeHomeLayout(obj); homeChecked.add(homeLayout); return homeLayout; };
+    const homeNow = () => (homeLayout && homeChecked.has(homeLayout)) ? homeLayout : adoptHome(homeLayout);
+    const homeSize = id => { const c = HOME_BY_ID[id]; return (homeNow().sizes[id] && c.sizes.includes(homeNow().sizes[id])) ? homeNow().sizes[id] : c.def; };
+    const homeCardVisible = id => !homeNow().hidden.includes(id);
+
+    // ---------------- applying the layout to the screen ----------------
+    function ensureHomeMetricCards() {                              // extra metric cards are built on demand and live in the same grid
+      const host = $('home-cards'); if (!host) return;
+      HOME_CARDS.filter(c => c.metric).forEach(c => {
+        if (host.querySelector(`[data-card="${c.id}"]`)) return;
+        const el = document.createElement('div'); el.className = 'card tile tap hcard hhidden'; el.dataset.card = c.id; el.dataset.go = 'metric:' + c.metric; el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', 'Open ' + c.label);
+        el.innerHTML = `<div class="tile-head"><span class="dot" style="background:${c.color}"><svg><use href="#i-${c.icon}"/></svg></span>${esc(c.label)}</div><div class="hm-body"></div>`; host.appendChild(el);
+      });
+    }
+    function applyHomeLayout() {
+      const host = $('home-cards'); if (!host) return; ensureHomeMetricCards();
+      const L = homeNow(), hidden = new Set(L.hidden), seq = []; let shown = 0;
+      L.order.forEach(id => { const el = host.querySelector(`[data-card="${id}"]`); if (!el) return; host.appendChild(el); const h = hidden.has(id); el.classList.toggle('hhidden', h); el.classList.toggle('full', homeSize(id) === 'full'); el.classList.remove('lone'); if (!h) { shown++; seq.push({ el, full: homeSize(id) === 'full' }); } });
+      let col = 0, prev = null;                                       // a half-width card left alone on its row stretches to fill it, so there's never an empty gap
+      seq.forEach(c => { if (c.full) { if (col === 1 && prev) prev.classList.add('lone'); col = 0; prev = null; } else { col++; if (col === 2) { col = 0; prev = null; } else prev = c.el; } });
+      if (col === 1 && prev) prev.classList.add('lone');
+      const empty = $('home-empty'); if (empty) empty.style.display = shown ? 'none' : '';
+      homeApplied = JSON.stringify(L);
+    }
+    function syncHomeLayout() { if (JSON.stringify(homeNow()) !== homeApplied) applyHomeLayout(); }
+    function renderHomeMetricTiles() {
+      const d = dateInput.value;
+      HOME_CARDS.filter(c => c.metric && homeCardVisible(c.id)).forEach(c => {
+        const el = document.querySelector(`#home-cards [data-card="${c.id}"] .hm-body`); if (!el) return;
+        const m = METRICS[c.metric], all = metricEntries(m, d), last = all[all.length - 1], prev = all.length > 1 ? all[all.length - 2] : null;
+        const delta = last && prev && m.keys.length === 1 ? `${signed(last.v - prev.v, m.dp > 1 ? 1 : m.dp)} since last` : '';
+        el.innerHTML = `<div class="tile-big">${last ? esc(fmtMetric(m, last)) : '—'}<small style="font-size:.9rem; font-weight:600;"> ${last ? esc(m.unit) : ''}</small></div><div class="item-meta">${last ? esc(agoText(last.date, d)) + (delta ? ' · ' + esc(delta) : '') : 'Not logged yet'}</div><button type="button" class="mini-btn" style="margin-top:6px" onclick="openMetric('${c.metric}', true)">+ Log</button>`;
+      });
+    }
+    function saveHomeLayout() {
+      adoptHome(homeLayout); save('homeLayout', homeLayout); queueState('homeLayout', homeLayout);
+      applyHomeLayout(); if (renderHomeEditorIfOpen) renderHomeEditorIfOpen();
+    }
+
+    // ---------------- editing actions ----------------
+    function homeToggle(id, on) { const L = homeNow(), set = new Set(L.hidden); if (on) set.delete(id); else set.add(id); L.hidden = [...set]; saveHomeLayout(); }
+    function homeMove(id, dir) {                                    // moves past the next visible card (hidden ones are skipped)
+      const L = homeNow(), hidden = new Set(L.hidden), i = L.order.indexOf(id); if (i < 0) return;
+      let j = i + dir; while (j >= 0 && j < L.order.length && hidden.has(L.order[j])) j += dir; if (j < 0 || j >= L.order.length) return;
+      L.order.splice(i, 1); L.order.splice(j, 0, id); saveHomeLayout();
+    }
+    function homeResize(id) { const c = HOME_BY_ID[id]; if (!c || c.sizes.length < 2) return; const L = homeNow(); L.sizes[id] = homeSize(id) === 'full' ? 'half' : 'full'; saveHomeLayout(); }
+    function homeSwapOpen(id) {
+      const L = homeNow(), spare = L.order.filter(x => L.hidden.includes(x));
+      if (!spare.length) { toast('Every card is already on your Home'); return; }
+      showModal(`<h3 style="margin-bottom:4px;">Swap “${esc(HOME_BY_ID[id].label)}” for…</h3><div class="item-meta" style="margin-bottom:8px;">The new card takes its place on Home.</div>
+        <div class="stack">${spare.map(s => { const c = HOME_BY_ID[s]; return `<button type="button" class="quick" onclick="homeSwap('${esc(id)}', '${esc(s)}')"><span class="li-ic" style="--c:${c.color}"><svg class="ic"><use href="#i-${c.icon}"/></svg></span><span style="display:grid; gap:2px; text-align:left;"><b>${esc(c.label)}</b><small class="item-meta" style="font-weight:500;">${esc(c.desc)}</small></span></button>`; }).join('')}</div>
+        <button type="button" style="margin-top:8px;" onclick="closeModal()">Cancel</button>`);
+    }
+    function homeSwap(oldId, newId) {
+      const L = homeNow(); if (!HOME_BY_ID[newId] || oldId === newId) return;
+      const hidden = new Set(L.hidden); L.order = L.order.filter(x => x !== newId); const at = L.order.indexOf(oldId); L.order.splice(at < 0 ? L.order.length : at, 0, newId);
+      hidden.add(oldId); hidden.delete(newId); L.hidden = [...hidden]; closeModal(); saveHomeLayout(); toast(`${HOME_BY_ID[newId].label} now shows instead of ${HOME_BY_ID[oldId].label}`);
+    }
+    function homeReset() { homeLayout = defaultHomeLayout(); saveHomeLayout(); toast('Home reset to the default layout'); }
+
+    // ---------------- the editor sheet ----------------
+    const homeEditorOpen = () => $('sheet-home') && $('sheet-home').classList.contains('open');
+    function renderHomeEditorIfOpen() { if (homeEditorOpen()) renderHomeEditor(); }
+    function openHomeEditor() { switchTab('home'); renderHomeEditor(); openSheet('sheet-home'); }
+    function renderHomeEditor() {
+      const L = homeNow(), hidden = new Set(L.hidden), shown = L.order.filter(id => !hidden.has(id)).length, el = $('home-editor'); if (!el) return;
+      const row = id => {
+        const c = HOME_BY_ID[id], off = hidden.has(id), size = homeSize(id), resizable = c.sizes.length > 1;
+        return `<div class="hrow2 ${off ? 'off' : ''}" data-id="${esc(id)}">
+          <button type="button" class="drag" data-drag="${esc(id)}" aria-label="Drag ${esc(c.label)} to reorder" onpointerdown="homeDragStart(event, '${esc(id)}')">⋮⋮</button>
+          <span class="li-ic" style="--c:${c.color}"><svg class="ic"><use href="#i-${c.icon}"/></svg></span>
+          <div class="hr-main"><div class="hr-title">${esc(c.label)}</div><div class="hr-sub">${off ? 'Hidden' : esc(c.desc)}</div></div>
+          <label class="hr-switch" aria-label="Show ${esc(c.label)}"><input type="checkbox" ${off ? '' : 'checked'} onchange="homeToggle('${esc(id)}', this.checked)" /><span></span></label>
+          ${off ? '' : `<div class="hr-actions"><button type="button" class="pchip" onclick="homeMove('${esc(id)}', -1)" aria-label="Move ${esc(c.label)} up">▲ Up</button><button type="button" class="pchip" onclick="homeMove('${esc(id)}', 1)" aria-label="Move ${esc(c.label)} down">▼ Down</button>${resizable ? `<button type="button" class="pchip" onclick="homeResize('${esc(id)}')" aria-label="Change width of ${esc(c.label)}">${size === 'full' ? '↔ Full width' : '▭ Half width'}</button>` : ''}<button type="button" class="pchip" onclick="homeSwapOpen('${esc(id)}')" aria-label="Swap ${esc(c.label)} for another card">⇄ Swap</button></div>`}</div>`;
+      };
+      el.innerHTML = `<div class="item-meta" style="line-height:1.4; margin-bottom:10px;">${shown} of ${L.order.length} cards showing. Drag <b>⋮⋮</b> or use the arrows to reorder, switch a card off to remove it, or swap it for a different one. Half-width cards sit side by side.</div>
+        <div id="home-list">${L.order.map(row).join('')}</div>
+        <div class="row-2" style="margin-top:12px;"><button type="button" class="btn-ghost" onclick="homeReset()">Reset to default</button><button type="button" class="btn-primary" onclick="closeSheets()">Done</button></div>`;
+    }
+
+    // drag to reorder: the row follows your finger and the others make way
+    function homeDragStart(e, id) {
+      const handle = e.currentTarget, list = $('home-list'), row = handle.closest('.hrow2'); if (!list || !row) return;
+      e.preventDefault();                                                  // listeners live on the document: moving the row in the page would otherwise drop pointer capture
+      row.classList.add('dragging'); const sb = list.closest('.sheet-body');
+      const move = ev => {
+        const y = ev.clientY, rows = [...list.querySelectorAll('.hrow2')].filter(r => r !== row);
+        const target = rows.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+        if (target) { if (row.nextElementSibling !== target) list.insertBefore(row, target); } else list.appendChild(row);
+        if (sb) { const r = sb.getBoundingClientRect(); if (y < r.top + 50) sb.scrollTop -= 14; else if (y > r.bottom - 50) sb.scrollTop += 14; }
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); row.classList.remove('dragging');
+        const order = [...list.querySelectorAll('.hrow2')].map(r => r.dataset.id); if (order.join() !== homeNow().order.join()) { homeNow().order = order; saveHomeLayout(); }
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     }
 
     // ---------------- Boot ----------------
