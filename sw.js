@@ -1,5 +1,5 @@
 // FitSync Elite service worker — app-shell caching for offline use.
-const CACHE = 'fitsync-v3.8.1';
+const CACHE = 'fitsync-v3.9.0';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest',
                './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
