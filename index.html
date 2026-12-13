@@ -381,6 +381,16 @@
     .hr-switch input:checked + span { background: var(--primary); } .hr-switch input:checked + span::after { transform: translateX(18px); }
     .hr-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; padding-left: 4px; }
 
+    /* ============ v3.7: exercise library, how-to screen, food paging ============ */
+    .ex-info { width: 34px; height: 34px; min-height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--surface2); color: var(--primary); font-size: 1rem; font-weight: 700; line-height: 1; padding: 0; display: inline-grid; place-items: center; cursor: pointer; }
+    .ex-end { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+    .set-name .ex-info { width: 26px; height: 26px; min-height: 26px; font-size: .85rem; margin-left: 6px; vertical-align: middle; }
+    .plan-line { display: flex; gap: 8px; align-items: center; } .plan-line .plan-row { flex: 1; min-width: 0; }
+    .exwrap { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 6px; margin: 4px 0; } .exdemo { width: 100%; max-height: 240px; object-fit: contain; display: block; border-radius: 10px; background: #fff; }
+        .exsteps { list-style: none; counter-reset: st; margin: 8px 0 10px; padding: 0; display: grid; gap: 10px; font-size: .9rem; line-height: 1.45; }
+    .exsteps li { counter-increment: st; display: flex; gap: 10px; align-items: flex-start; background: none; border: none; box-shadow: none; padding: 0; border-radius: 0; }
+    .exsteps li::before { content: counter(st); flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .78rem; margin-top: 1px; }
+
     :where(button:not([class])) { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-weight: 600; width: 100%; }
     .date-label { width: auto; }
 
@@ -808,6 +818,12 @@
   <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
+<details class="help"><summary>Exercise library, how-to guides &amp; videos</summary><div class="help-body"><ul class="plain">
+  <li>The <em>Library</em> button (in Train, the lift form and the weekly planner) now searches <strong>873 exercises</strong>. It downloads once, then works offline. Filter by muscle or equipment.</li>
+  <li>Tap the <strong>ⓘ</strong> beside any exercise (in the library, your plan or your logged sets) for demo photos, the muscles it works, step-by-step instructions, and <strong>▶ Watch how-to videos</strong>, which opens YouTube results for that exercise.</li>
+  <li>For an exercise you named yourself, FitSync finds the closest library match and says so; the video link always works.</li>
+  <li>Photos and instructions come from the free, public-domain Free Exercise DB.</li></ul></div></details>
+
 <details class="help"><summary>Customizing the Home screen</summary><div class="help-body"><ul class="plain">
   <li>Tap <em>Customize Home</em> at the bottom of Home (or <em>More → Appearance</em>) to change your dashboard.</li>
   <li><strong>Reorder:</strong> drag the ⋮⋮ handle, or use the ▲ Up and ▼ Down buttons.</li>
@@ -823,7 +839,7 @@
   <li>The <em>Daily check-in</em> form is still there for logging several things at once. It only saves the fields you changed.</li></ul></div></details>
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
-  <li><strong>Search:</strong> type a food or brand and tap Search. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
+  <li><strong>Search:</strong> type a food or brand and tap Search, then <em>Show more results</em> to dig deeper. Results include basic foods, prepared dishes (restaurant-style meals), packaged products and your own past foods. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
   <li><strong>Snap a meal:</strong> tap the camera icon next to the barcode icon to open the camera (or tap “choose a photo from your gallery” below the search bar), and an AI lists the foods it sees with estimated portions and calories. Fix any name or number, tap ½× / 1½× / 2× to adjust a portion, untick anything you didn’t eat, then log. It’s an estimate and can be off by 20–30% or more. Photos need an account and a one-time setup (see PHOTO-SETUP; there’s a free option using Google Gemini), they’re sent to an AI service and are never saved by FitSync, and each person has a daily limit.</li>
   <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
@@ -943,6 +959,7 @@
     <div style="text-align:right; margin:-4px 0 2px;"><button type="button" class="btn-text" style="font-size:.8rem; padding:4px 2px;" onclick="openMealPhoto('gallery')">or choose a photo from your gallery</button></div>
     <div id="food-search-status" class="item-meta" style="margin-top:-6px;"></div>
     <ul id="food-search-results" style="margin-top:-6px;"></ul>
+    <button type="button" id="food-more" class="btn-ghost" style="display:none; margin-top:-2px;" onclick="loadMoreFoods()">Show more results</button>
     <div>
       <div class="seg scroll" id="quick-seg" style="margin-bottom:10px;">
         <button type="button" class="seg-btn active" data-q="recent" onclick="setQuick('recent')">Recent</button>
@@ -1058,8 +1075,13 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '3.6.0';
+    const APP_VERSION = '3.7.0';
     const CHANGELOG = [
+      { v: '3.7.0', d: '2026-12-15', items: [
+        'Exercise library grows from about 90 to 873 exercises you can search by name, muscle or equipment, each with demo photos, step-by-step instructions and a one-tap link to how-to videos on YouTube',
+        'ⓘ how-to buttons on your planned exercises, your logged sets and every library entry',
+        'Food search adds USDA prepared dishes (restaurant-style meals) and a Show more results button for every source'
+      ]},
       { v: '3.6.0', d: '2026-12-15', items: [
         'Customize Home: show or hide any card, drag to reorder, make a small card full width, or swap one for another',
         'New Home cards for body fat, resting heart rate, blood pressure and each measurement, each with a quick log button',
@@ -2385,19 +2407,6 @@ Isometric Wall Sit|Tendon Prehab|Bodyweight
 Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const [name, muscle, equip] = l.split('|'); return { name, muscle, equip }; });
 
     let libTarget = 'lift';
-    function openLibrary(target) {
-      libTarget = target || 'lift';
-      showModal(`<h3 style="margin-bottom:8px;">📚 Exercise library</h3>
-        <div class="row-2" style="grid-template-columns:1fr 1fr; margin-bottom:8px;"><input type="search" id="lib-q" placeholder="Search exercises" oninput="renderLibList()" />
-          <select id="lib-m" onchange="renderLibList()"><option value="">All muscles</option>${MUSCLE_CONFIG.map(m => `<option>${esc(m.name)}</option>`).join('')}</select></div>
-        <ul id="lib-list" style="max-height:50vh; overflow-y:auto;"></ul><button type="button" style="margin-top:10px;" onclick="closeModal()">Close</button>`);
-      renderLibList();
-    }
-    function renderLibList() {
-      const q = ($('lib-q').value || '').toLowerCase().trim(), m = $('lib-m').value;
-      const rows = LIBRARY.map((x, i) => ({ ...x, i })).filter(x => (!m || x.muscle === m) && (!q || (x.name + ' ' + x.equip + ' ' + x.muscle).toLowerCase().includes(q))).slice(0, 80);
-      $('lib-list').innerHTML = rows.map(x => `<li style="cursor:pointer;" onclick="pickLibrary(${x.i})"><div><div class="item-title">${esc(x.name)}</div><span class="badge badge-muscle">${esc(x.muscle)}</span><span class="badge badge-user">${esc(x.equip)}</span></div><span class="item-meta">+</span></li>`).join('') || '<div class="empty-msg">No matches.</div>';
-    }
     function pickLibrary(i) {
       const x = LIBRARY[i]; if (!x) return;
       if (libTarget === 'planner') { $('plan-ex-name').value = x.name; $('plan-ex-muscle').value = x.muscle; }
@@ -2932,7 +2941,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       else {
         btn.style.display = ''; btn.textContent = `Log all ${exs.length} exercises`;
         list.innerHTML = exs.map((ex, i) => { const isDone = done.has(ex.name.toLowerCase());
-          return `<button type="button" class="plan-row ${isDone ? 'done' : ''}" onclick="prefillSingleScheduledExercise(${dow}, ${i})"><span class="plan-check">${isDone ? ic('check') : ''}</span><span class="plan-main"><b>${esc(ex.name)}</b><small>${esc(ex.sets)} × ${esc(ex.reps)} @ ${esc(ex.weight)} lbs</small></span>${ic('chev-r')}</button>`; }).join('');
+          return `<div class="plan-line"><button type="button" class="plan-row ${isDone ? 'done' : ''}" onclick="prefillSingleScheduledExercise(${dow}, ${i})"><span class="plan-check">${isDone ? ic('check') : ''}</span><span class="plan-main"><b>${esc(ex.name)}</b><small>${esc(ex.sets)} × ${esc(ex.reps)} @ ${esc(ex.weight)} lbs</small></span>${ic('chev-r')}</button>${exInfoBtn(ex.name)}</div>`; }).join('');
       }
       const tb = $('tile-workout-body'); if (tb) tb.innerHTML = exs.length
         ? `<div class="tile-big" style="font-size:1.15rem;">${esc(sched.title)}</div><div class="item-meta">${doneCount} of ${exs.length} exercises logged</div><button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">${doneCount ? 'Continue' : 'Start'}</button>`
@@ -2987,7 +2996,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       else liftList.innerHTML = dayLifts.map(l => {
         const vol = l.sets * l.reps * l.weight; totVol += vol;
         const est = calc1RM(l.weight, l.reps), pr = isAllTimePR(l.name, est, l.id), pain = Number(l.joint || 0);
-        return `<div class="set-row"><div><div class="set-name">${esc(l.name)}</div>
+        return `<div class="set-row"><div><div class="set-name">${esc(l.name)}${exInfoBtn(l.name)}</div>
           <div class="set-sub">${esc(l.sets)} × ${esc(l.reps)} @ ${esc(l.weight)} lbs · ${vol.toLocaleString()} lbs vol${l.rpe ? ` · RPE ${esc(l.rpe)}` : ''} · est. 1RM ${est}</div>
           ${l.notes ? `<div class="set-sub">${esc(l.notes)}</div>` : ''}
           <div><span class="badge badge-muscle">${esc(l.muscle || inferMuscleGroup(l.name))}</span>${pr && l.weight > 0 ? `<span class="badge badge-pr">🏆 PR</span>` : ''}${pain > 2 ? `<span class="badge badge-pain-warn">Joint pain ${pain}/10</span>` : ''}</div></div>
@@ -3795,7 +3804,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       });
       if (per.cals == null) return null;
       NUTR_KEYS.forEach(k => { if (per[k] == null) per[k] = 0; });
-      return { name: titleCase(f.description).slice(0, 100), brand: '', source: 'USDA', per100: per, servingG: null, servingText: '', fdcId: f.fdcId || null };
+      return { name: titleCase(f.description).slice(0, 100), brand: '', source: /Survey|FNDDS/i.test(f.dataType || '') ? 'USDA dishes' : 'USDA', per100: per, servingG: null, servingText: '', fdcId: f.fdcId || null };
     }
 
     // --- household measures from a USDA food record ---
@@ -3840,40 +3849,53 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     }
 
     // --- search every source at once; results appear as each one answers (a slow source never holds up the rest) ---
-    let searchSeq = 0;
+    let searchSeq = 0, foodQuery = null, foodSeen = new Set();
+    const FOOD_PAGE = 15;
     function prefetchPortions(items) {                                    // quietly warm up serving sizes for the top results so they're ready when you tap
       if (!CFG.USDA_API_KEY) return;                                      // the shared test key is too limited to spend on guesses
       items.filter(f => f.fdcId && !f.portions).slice(0, 3).forEach(f => { loadPortions(f).catch(() => {}); });
     }
-    async function searchFoods() {
-      const q = $('food-search').value.trim(), st = $('food-search-status');
-      if (q.length < 2) { st.textContent = 'Type at least 2 letters.'; return; }
-      const local = localFoodMatches(q);
-      if (!navigator.onLine) { foodResults = local; st.textContent = local.length ? 'Offline — showing your own foods only.' : 'Offline — online search is unavailable.'; renderFoodResults(); return; }
-      const my = ++searchSeq; foodResults = [...local]; renderFoodResults(); st.textContent = 'Searching…';    // your own foods show instantly
-      const enc = encodeURIComponent(q), ed = edamamKeys();
-      const jobs = [
-        { name: 'USDA', url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=10&dataType=Foundation,SR%20Legacy&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaToFood), prefetch: true }
+    function foodJobs(q, page) {
+      const enc = encodeURIComponent(q), ed = edamamKeys(), jobs = [
+        { name: 'USDA', size: FOOD_PAGE, url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=${FOOD_PAGE}&pageNumber=${page}&dataType=Foundation,SR%20Legacy,Survey%20(FNDDS)&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaToFood), prefetch: true }
       ];
-      if (ed) jobs.push({ name: 'Edamam', url: `https://api.edamam.com/api/food-database/v2/parser?app_id=${encodeURIComponent(ed.id)}&app_key=${encodeURIComponent(ed.key)}&ingr=${enc}&nutrition-type=logging`, map: j => (j.hints || []).slice(0, 6).map(edamamToFood) });
-      jobs.push({ name: 'USDA brands', url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=8&dataType=Branded&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaBrandedToFood) });
-      jobs.push({ name: 'Open Food Facts', url: `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=10&fields=${OFF_FIELDS}`, map: j => (j.products || []).map(offToFood) });
-      const waiting = new Set(jobs.map(j => j.name)), failed = []; let edamamUsed = false;
+      if (ed && page === 1) jobs.push({ name: 'Edamam', size: 99, url: `https://api.edamam.com/api/food-database/v2/parser?app_id=${encodeURIComponent(ed.id)}&app_key=${encodeURIComponent(ed.key)}&ingr=${enc}&nutrition-type=logging`, map: j => (j.hints || []).slice(0, 6).map(edamamToFood) });
+      jobs.push({ name: 'USDA brands', size: 10, url: `https://api.nal.usda.gov/fdc/v1/foods/search?query=${enc}&pageSize=10&pageNumber=${page}&dataType=Branded&api_key=${usdaKey()}`, map: j => (j.foods || []).map(usdaBrandedToFood) });
+      jobs.push({ name: 'Open Food Facts', size: 12, url: `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=12&page=${page}&fields=${OFF_FIELDS}`, map: j => (j.products || []).map(offToFood) });
+      return jobs;
+    }
+    async function runFoodJobs(jobs, my, more) {
+      const st = $('food-search-status'), waiting = new Set(jobs.map(j => j.name)), failed = []; let edamamUsed = false, added = 0, fullPage = false;
       const status = () => {
         if (waiting.size) { st.textContent = `${foodResults.length} result${foodResults.length === 1 ? '' : 's'} so far… still checking ${[...waiting].join(', ')}`; return; }
         const limited = failed.some(f => /429/.test(f.why) && /USDA/.test(f.name));
         st.textContent = (foodResults.length ? `${foodResults.length} result${foodResults.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.'))
-          + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
+          + (more && !added && !failed.length ? ' No more results.' : '') + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
           + (limited ? ' The shared USDA test key is rate-limited; add your own free key in config.js.' : '') + (edamamUsed ? ' Includes data from Edamam.' : '');
       };
       await Promise.all(jobs.map(async job => {
         try {
           const j = await fetchJson(job.url, 9000); if (my !== searchSeq) return;                  // a newer search replaced this one
-          const items = job.map(j).filter(Boolean);
-          if (items.length) { if (job.name === 'Edamam') edamamUsed = true; foodResults.push(...items); renderFoodResults(); if (job.prefetch) prefetchPortions(items); }
+          const items = job.map(j).filter(Boolean), fresh = items.filter(f => { const k = [f.source, f.name, f.brand].join('|').toLowerCase(); if (foodSeen.has(k)) return false; foodSeen.add(k); return true; });
+          if (items.length >= Math.min(job.size, 8)) fullPage = true;                              // that source probably has more to give
+          if (fresh.length) { if (job.name === 'Edamam') edamamUsed = true; added += fresh.length; foodResults.push(...fresh); renderFoodResults(); if (job.prefetch) prefetchPortions(fresh); }
         } catch (e) { if (my === searchSeq) failed.push({ name: job.name, why: String((e && e.message) || e) }); }
         finally { if (my === searchSeq) { waiting.delete(job.name); status(); } }
       }));
+      if (my === searchSeq) { const btn = $('food-more'); if (btn) { btn.style.display = (fullPage && foodResults.length) ? '' : 'none'; btn.disabled = false; btn.textContent = 'Show more results'; } }
+    }
+    async function searchFoods() {
+      const q = $('food-search').value.trim(), st = $('food-search-status');
+      if (q.length < 2) { st.textContent = 'Type at least 2 letters.'; return; }
+      const local = localFoodMatches(q), btn = $('food-more'); if (btn) btn.style.display = 'none';
+      if (!navigator.onLine) { foodResults = local; st.textContent = local.length ? 'Offline — showing your own foods only.' : 'Offline — online search is unavailable.'; renderFoodResults(); return; }
+      const my = ++searchSeq; foodResults = [...local]; foodSeen = new Set(); foodQuery = { q, page: 1 }; renderFoodResults(); st.textContent = 'Searching…';    // your own foods show instantly
+      await runFoodJobs(foodJobs(q, 1), my, false);
+    }
+    async function loadMoreFoods() {                                      // the next page from every source, added below what you already have
+      if (!foodQuery || !navigator.onLine) return; const btn = $('food-more'); if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+      foodQuery.page++; const my = ++searchSeq; $('food-search-status').textContent = 'Loading more…';
+      await runFoodJobs(foodJobs(foodQuery.q, foodQuery.page), my, true);
     }
 
     // --- portion picker: standard serving sizes first, grams/ounces always available ---
@@ -4356,6 +4378,121 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       };
       document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     }
+
+    // ====================================================================
+    // v3.7 — a much bigger exercise library (873 exercises, public-domain "Free Exercise DB") with step-by-step
+    // instructions and demo photos, plus one-tap how-to videos on YouTube. The list is downloaded the first time
+    // you open the library and then saved on the phone, so searching it afterwards works offline.
+    // ====================================================================
+    const EXDB_BASES = ['https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/'];
+    const EXDB_KEY = 'fse2:exdb:v1';
+    const EX_MUSCLE_MAP = { chest: 'Chest', lats: 'Back', 'middle back': 'Back', 'lower back': 'Back', traps: 'Back', neck: 'Back', quadriceps: 'Quads', glutes: 'Glutes & Hams', hamstrings: 'Glutes & Hams',
+      adductors: 'Glutes & Hams', abductors: 'Glutes & Hams', shoulders: 'Shoulders', biceps: 'Arms', triceps: 'Arms', forearms: 'Arms', abdominals: 'Core & Calves', calves: 'Core & Calves' };
+    const EX_EQUIP = ['barbell', 'dumbbell', 'cable', 'machine', 'body only', 'kettlebells', 'bands', 'e-z curl bar', 'exercise ball', 'medicine ball', 'foam roll', 'other'];
+    const equipLabel = e => !e ? 'No equipment' : e === 'body only' ? 'Bodyweight' : e === 'e-z curl bar' ? 'EZ bar' : e.charAt(0).toUpperCase() + e.slice(1);
+    const equipKey = s => { const k = String(s || '').toLowerCase(); return k === 'bodyweight' ? 'body only' : k === 'kettlebell' ? 'kettlebells' : k === 'band' ? 'bands' : k; };
+    const normName = s => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
+    let exdb = null, exdbPromise = null, exdbFull = null, exDetail = {}, guideTimer = null, guideCtx = null;
+    const exMuscleFor = x => EX_MUSCLE_MAP[(x.p && x.p[0]) || ''] || inferMuscleGroup(x.n);
+    const prepEx = items => items.map(x => ({ ...x, nn: normName(x.n), k: [x.n, x.e, (x.p || []).join(' '), (x.s || []).join(' '), x.c, x.l].join(' ').toLowerCase() }));
+
+    async function loadExDb() {
+      if (exdb) return exdb;
+      if (!exdbPromise) exdbPromise = (async () => {
+        try { const c = JSON.parse(localStorage.getItem(EXDB_KEY) || 'null'); if (c && c.v === 1 && Array.isArray(c.items) && c.items.length > 300) { exdb = prepEx(c.items); return exdb; } } catch (e) { /* download below */ }
+        let data = null, lastErr = null;
+        for (const base of EXDB_BASES) { try { data = await fetchJson(base + 'dist/exercises.json', 30000); if (Array.isArray(data) && data.length > 300) break; data = null; } catch (e) { lastErr = e; data = null; } }
+        if (!data) throw lastErr || new Error('the exercise library couldn’t be downloaded');
+        exdbFull = data;
+        const slim = data.map(x => ({ i: x.id, n: x.name, p: x.primaryMuscles || [], s: x.secondaryMuscles || [], e: x.equipment || '', l: x.level || '', c: x.category || '', im: x.images || [] }));
+        exdb = prepEx(slim);
+        try { localStorage.setItem(EXDB_KEY, JSON.stringify({ v: 1, items: slim })); } catch (e) { /* no room to save it: it just downloads again next time */ }
+        return exdb;
+      })().finally(() => { exdbPromise = null; });
+      return exdbPromise;
+    }
+    async function getExDetail(id) {                                  // instructions are only fetched for the exercise you open
+      if (exDetail[id]) return exDetail[id];
+      if (exdbFull) { const f = exdbFull.find(x => x.id === id); if (f) return (exDetail[id] = f); }
+      for (const base of EXDB_BASES) { try { const j = await fetchJson(`${base}exercises/${encodeURIComponent(id)}.json`, 15000); if (j) return (exDetail[id] = j); } catch (e) { /* try the next host */ } }
+      return null;
+    }
+    function searchExDb(q, muscle, equip, limit) {
+      if (!exdb) return [];
+      const ql = String(q || '').toLowerCase().trim(), toks = ql.split(/[^a-z0-9]+/).filter(Boolean);
+      let out = exdb.filter(x => toks.every(t => x.k.includes(t)));
+      if (muscle) out = out.filter(x => exMuscleFor(x) === muscle);
+      if (equip) out = out.filter(x => (equip === 'other' ? (!x.e || x.e === 'other') : x.e === equip));
+      if (toks.length) { const sc = x => { const n = x.n.toLowerCase(); return (n.startsWith(ql) ? 3 : n.includes(ql) ? 2 : 1); }; out = out.sort((a, b) => sc(b) - sc(a) || a.n.length - b.n.length); }
+      return out.slice(0, limit || 60);
+    }
+    function bestExMatch(name) {                                      // finds the library entry for an exercise you typed or planned yourself
+      if (!exdb || !name) return null; const n = normName(name); if (!n) return null;
+      const exact = exdb.find(x => x.nn === n); if (exact) return exact;
+      const toks = n.split(' ').filter(t => t.length > 1), pool = exdb.filter(x => toks.every(t => x.nn.includes(t)));
+      return pool.length ? pool.sort((a, b) => Math.abs(a.nn.length - n.length) - Math.abs(b.nn.length - n.length))[0] : null;
+    }
+    function openExternal(url) { const B = nativePlugin('Browser'); if (B) { B.open({ url }); } else { window.open(url, '_blank', 'noopener'); } }
+    const videoUrl = name => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(String(name || '').trim() + ' exercise proper form');
+    function watchExercise(name) { openExternal(videoUrl(name)); }
+    function exInfoClick(el) { openExGuide(el.dataset.exid || null, el.dataset.exinfo || '', !!el.dataset.fromlib); }
+    const exInfoBtn = (name, id, fromLib) => `<button type="button" class="ex-info" data-exinfo="${esc(name)}" ${id ? `data-exid="${esc(id)}"` : ''} ${fromLib ? 'data-fromlib="1"' : ''} onclick="event.stopPropagation(); exInfoClick(this)" aria-label="How to do ${esc(name)}">ⓘ</button>`;
+
+    // ---------------- the library, now with search across all 873 ----------------
+    function openLibrary(target) {
+      libTarget = target || 'lift';
+      showModal(`<h3 style="margin-bottom:4px;">📚 Exercise library</h3><div class="item-meta" id="lib-status" style="margin-bottom:8px;">Loading the full library…</div>
+        <input type="search" id="lib-q" placeholder="Search by name, muscle or equipment" oninput="renderLibList()" style="margin-bottom:8px;" />
+        <div class="row-2" style="margin-bottom:8px;"><select id="lib-m" onchange="renderLibList()"><option value="">All muscles</option>${MUSCLE_CONFIG.map(m => `<option>${esc(m.name)}</option>`).join('')}</select>
+          <select id="lib-e" onchange="renderLibList()"><option value="">Any equipment</option>${EX_EQUIP.map(e => `<option value="${esc(e)}">${esc(equipLabel(e))}</option>`).join('')}</select></div>
+        <ul id="lib-list" style="max-height:44vh; overflow-y:auto;"></ul><button type="button" style="margin-top:10px;" onclick="closeModal()">Close</button>`);
+      const back = guideCtx && guideCtx.lib; if (back) { $('lib-q').value = back.q; $('lib-m').value = back.m; $('lib-e').value = back.e; guideCtx.lib = null; }       // returning from a how-to screen keeps your search
+      renderLibList();
+      loadExDb().then(() => { if ($('lib-status')) { $('lib-status').textContent = `${exdb.length} exercises. Tap ⓘ for photos, steps and how-to videos.`; renderLibList(); } })
+        .catch(() => { if ($('lib-status')) $('lib-status').textContent = 'Couldn’t load the full library (check your connection). Showing the starter list.'; });
+    }
+    function renderLibList() {
+      const list = $('lib-list'); if (!list) return;
+      const q = ($('lib-q').value || '').toLowerCase().trim(), m = $('lib-m').value, e = $('lib-e').value, toks = q.split(/[^a-z0-9]+/).filter(Boolean);
+      const built = LIBRARY.map((x, i) => ({ ...x, i })).filter(x => (!m || x.muscle === m) && (!e || equipKey(x.equip) === e || (e === 'other' && !EX_EQUIP.slice(0, -1).includes(equipKey(x.equip)))) && (!toks.length || toks.every(t => (x.name + ' ' + x.equip + ' ' + x.muscle).toLowerCase().includes(t)))).slice(0, 40);
+      const seen = new Set(built.map(x => normName(x.name))), big = exdb ? searchExDb(q, m, e, 80).filter(x => !seen.has(x.nn)) : [];
+      list.innerHTML = built.map(x => `<li style="cursor:pointer;" onclick="pickLibrary(${x.i})"><div><div class="item-title">${esc(x.name)}</div><span class="badge badge-muscle">${esc(x.muscle)}</span><span class="badge badge-user">${esc(x.equip)}</span></div><span class="ex-end">${exInfoBtn(x.name, '', true)}<span class="item-meta">+</span></span></li>`).join('')
+        + big.map(x => `<li style="cursor:pointer;" onclick="pickLibraryEx('${esc(x.i)}')"><div><div class="item-title">${esc(x.n)}</div><span class="badge badge-muscle">${esc(exMuscleFor(x))}</span><span class="badge badge-user">${esc(equipLabel(x.e))}</span></div><span class="ex-end">${exInfoBtn(x.n, x.i, true)}<span class="item-meta">+</span></span></li>`).join('')
+        || '<div class="empty-msg">No matches. Try a simpler word.</div>';
+    }
+    function pickLibraryEx(id) {
+      const x = exdb && exdb.find(v => v.i === id); if (!x) return; const muscle = exMuscleFor(x);
+      if (libTarget === 'planner') { $('plan-ex-name').value = x.n; $('plan-ex-muscle').value = muscle; }
+      else { $('lift-name').value = x.n; $('lift-muscle').value = muscle; handleExerciseInput(); openSheet('sheet-lift'); }
+      closeModal();
+    }
+
+    // ---------------- the how-to screen ----------------
+    function stopGuideAnim() { if (guideTimer) { clearInterval(guideTimer); guideTimer = null; } }
+    function exImgUrl(path, i) { return EXDB_BASES[i || 0] + 'exercises/' + path.split('/').map(encodeURIComponent).join('/'); }
+    function exImgFallback(img) { const n = Number(img.dataset.try || 0) + 1; if (n < EXDB_BASES.length) { img.dataset.try = n; img.src = exImgUrl(img.dataset.path, n); } }
+    async function openExGuide(id, name, fromLib) {
+      stopGuideAnim();
+      const lib = fromLib && $('lib-q') ? { q: $('lib-q').value, m: $('lib-m').value, e: $('lib-e').value } : null;
+      showModal(`<h3>${esc(name || 'Exercise')}</h3><div class="item-meta center" style="padding:14px 0;">Loading the guide…</div><button type="button" class="btn-primary" onclick="watchExercise('${esc(String(name || '').replace(/'/g, ''))}')">▶ Watch how-to videos</button><button type="button" onclick="closeModal()">Close</button>`);
+      try { await loadExDb(); } catch (e) { /* offline: the video link still works */ }
+      const entry = exdb ? (id ? exdb.find(x => x.i === id) : bestExMatch(name)) : null, title = entry ? entry.n : (name || 'Exercise');
+      const detail = entry ? await getExDetail(entry.i) : null, exact = entry && normName(entry.n) === normName(name || entry.n);
+      const imgs = (detail && detail.images && detail.images.length ? detail.images : (entry && entry.im) || []), steps = (detail && detail.instructions) || [];
+      guideCtx = { lib, id: entry && entry.i, name: title };
+      const badge = (t, c) => t ? `<span class="badge ${c}">${esc(t)}</span>` : '';
+      showModal(`<h3 style="margin-bottom:4px;">${esc(title)}</h3>
+        ${entry && !exact && name ? `<div class="item-meta" style="margin-bottom:6px;">Closest match for “${esc(name)}”</div>` : ''}
+        ${imgs.length ? `<div class="exwrap"><img id="ex-img" class="exdemo" alt="Demonstration of ${esc(title)}" src="${esc(exImgUrl(imgs[0]))}" data-path="${esc(imgs[0])}" onerror="exImgFallback(this)" />${imgs.length > 1 ? '<div class="item-meta center" style="margin-top:4px;">Start and finish positions</div>' : ''}</div>` : ''}
+        ${entry ? `<div style="margin:6px 0;">${badge(exMuscleFor(entry), 'badge-muscle')}${badge(equipLabel(entry.e), 'badge-user')}${badge(entry.l ? entry.l.charAt(0).toUpperCase() + entry.l.slice(1) : '', 'badge-user')}</div>
+          <div class="item-meta" style="margin-bottom:8px;"><b>Works:</b> ${esc((entry.p || []).join(', ') || '—')}${(entry.s || []).length ? ` · <b>Also:</b> ${esc(entry.s.join(', '))}` : ''}</div>` : '<div class="notice" style="margin:6px 0;">This exercise isn’t in the library (or you’re offline), but you can still watch videos of it.</div>'}
+        ${steps.length ? `<ol class="exsteps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+        <button type="button" class="btn-primary" style="margin-top:6px;" data-vname="${esc(title)}" onclick="watchExercise(this.dataset.vname)">▶ Watch how-to videos</button>
+        <div class="item-meta center" style="margin:4px 0 8px;">Opens YouTube search results for “${esc(title)}”.</div>
+        <div class="row-2">${lib && entry ? `<button type="button" class="btn-ghost" onclick="openLibrary(libTarget)">‹ Back to library</button>` : '<span></span>'}<button type="button" onclick="closeModal()">Close</button></div>`);
+      if (imgs.length > 1) { let k = 0; guideTimer = setInterval(() => { const el = $('ex-img'); if (!el) { stopGuideAnim(); return; } k = (k + 1) % imgs.length; el.dataset.try = 0; el.dataset.path = imgs[k]; el.src = exImgUrl(imgs[k]); }, 1000); }
+    }
+    { const _close = closeModal; closeModal = function () { stopGuideAnim(); guideCtx = null; return _close.apply(this, arguments); }; }
 
     // ---------------- Boot ----------------
     async function boot() {
