@@ -861,6 +861,7 @@
 
 <details class="help"><summary>Adding food</summary><div class="help-body"><ul class="plain">
   <li><strong>Search:</strong> type a food or brand and tap Search, then <em>Show more results</em> to dig deeper. Results include basic foods, prepared dishes (restaurant-style meals), packaged products and your own past foods. Results come from several databases at once (USDA whole foods, USDA branded foods, Open Food Facts and optionally Edamam), plus your own past foods. Tap one and pick a <strong>standard serving size</strong> such as “1 medium”, “1 cup, chopped” or “1 slice”, then set how many. Grams and ounces are always available too.</li>
+  <li><strong>Describe it instead:</strong> under the search bar, type what you ate (for example “Taco Bell Crunchwrap Supreme and a medium Baja Blast”) and an AI estimates the calories and macros. It’s the way to log restaurant and chain items that no free database has. It uses the same setup, limits and review screen as photo estimates, and it can be well off, so check the numbers.</li>
   <li><strong>Snap a meal:</strong> tap the camera icon next to the barcode icon to open the camera (or tap “choose a photo from your gallery” below the search bar), and an AI lists the foods it sees with estimated portions and calories. Fix any name or number, tap ½× / 1½× / 2× to adjust a portion, untick anything you didn’t eat, then log. It’s an estimate and can be off by 20–30% or more. Photos need an account and a one-time setup (see PHOTO-SETUP; there’s a free option using Google Gemini), they’re sent to an AI service and are never saved by FitSync, and each person has a daily limit.</li>
   <li><strong>Scan:</strong> tap the barcode icon. In the Android app this opens Google’s scanner (the first time it downloads a small component). In a browser it uses the camera if supported. You can always type the digits instead.</li>
   <li><strong>Recent / Frequent / Meals / Presets:</strong> one-tap logging of foods you eat often. To save a whole meal, log it, open <em>Meals</em>, name it and tap Save.</li>
@@ -977,7 +978,7 @@
     </div>
     <input type="file" id="meal-photo" accept="image/*" capture="environment" hidden onchange="mealPhotoChosen(event)" />
     <input type="file" id="meal-photo-gallery" accept="image/*" hidden onchange="mealPhotoChosen(event)" />
-    <div style="text-align:right; margin:-4px 0 2px;"><button type="button" class="btn-text" style="font-size:.8rem; padding:4px 2px;" onclick="openMealPhoto('gallery')">or choose a photo from your gallery</button></div>
+    <div style="display:flex; justify-content:space-between; gap:8px; margin:-4px 0 2px; flex-wrap:wrap;"><button type="button" class="btn-text" style="font-size:.8rem; padding:4px 2px;" onclick="openDescribeMeal()">✨ Describe it instead</button><button type="button" class="btn-text" style="font-size:.8rem; padding:4px 2px;" onclick="openMealPhoto('gallery')">or choose a photo</button></div>
     <div id="food-search-status" class="item-meta" style="margin-top:-6px;"></div>
     <ul id="food-search-results" style="margin-top:-6px;"></ul>
     <button type="button" id="food-more" class="btn-ghost" style="display:none; margin-top:-2px;" onclick="loadMoreFoods()">Show more results</button>
@@ -1096,8 +1097,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '4.0.0';
+    const APP_VERSION = '4.1.0';
     const CHANGELOG = [
+      { v: '4.1.0', d: '2026-12-18', items: [
+        'Describe it instead: type what you ate, restaurant menu items included (for example a Taco Bell Crunchwrap Supreme), and an AI estimates the calories and macros for you to check and log. Needs the photo-logging setup and an updated server function'
+      ]},
       { v: '4.0.0', d: '2026-12-17', items: [
         'iPhone: FitSync now works well as a Home Screen app (Add to Home Screen), with a proper icon, a one-time install tip, and sign-in by typing the code from the email (links in email open Safari, not the installed app)'
       ]},
@@ -3917,7 +3921,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const status = () => {
         if (waiting.size) { st.textContent = `${foodResults.length} result${foodResults.length === 1 ? '' : 's'} so far… still checking ${[...waiting].join(', ')}`; return; }
         const limited = failed.some(f => /429/.test(f.why) && /USDA/.test(f.name));
-        st.textContent = (foodResults.length ? `${foodResults.length} result${foodResults.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, or add the food manually below.'))
+        st.textContent = (foodResults.length ? `${foodResults.length} result${foodResults.length === 1 ? '' : 's'}. Tap a food to pick a serving size.` : (failed.length === jobs.length ? 'Search failed — check your connection and try again.' : 'No matches. Try a simpler word, tap “Describe it instead” for an AI estimate, or add the food manually below.'))
           + (more && !added && !failed.length ? ' No more results.' : '') + (failed.length && failed.length < jobs.length ? ` (${failed.map(f => f.name).join(', ')} unavailable)` : '')
           + (limited ? ' The shared USDA test key is rate-limited; add your own free key in config.js.' : '') + (edamamUsed ? ' Includes data from Edamam.' : '');
       };
@@ -4020,13 +4024,32 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <button type="button" class="btn-primary" onclick="closeModal(); closeSheets(); switchTab('more'); openMore('account')">Go to sign in</button><button type="button" onclick="closeModal()">Not now</button>`);
     }
     // mode 'camera' (default) opens the phone camera straight away; 'gallery' lets you pick an existing photo
-    function openMealPhoto(mode) {
-      if (!sb || !uid) { photoNeedsAccount(); return; }
+    function photoGate() {
+      if (!sb || !uid) { photoNeedsAccount(); return false; }
       if (!localStorage.getItem('fse2:photoOK')) {
-        if (!confirm('Meal photos are sent securely to an AI service (Google Gemini or Anthropic Claude, depending on how your server is set up) to estimate what’s on your plate. FitSync doesn’t keep the photo. If your server uses Google’s free tier, Google may use photos to improve its products. Continue?')) return;
+        if (!confirm('Meal photos and descriptions are sent securely to an AI service (Google Gemini or Anthropic Claude, depending on how your server is set up) to estimate what you ate. FitSync doesn’t keep them. If your server uses Google’s free tier, Google may use them to improve its products. Continue?')) return false;
         localStorage.setItem('fse2:photoOK', '1');
       }
+      return true;
+    }
+    function openMealPhoto(mode) {
+      if (!photoGate()) return;
       const inp = $(mode === 'gallery' ? 'meal-photo-gallery' : 'meal-photo'); inp.value = ''; inp.click();
+    }
+    // Describe a meal in words, restaurant items included. The AI estimates it, you check it, then log it.
+    function openDescribeMeal(prefill) {
+      if (!photoGate()) return;
+      const q = prefill != null ? String(prefill) : (($('food-search') && $('food-search').value) || (photoJob && photoJob.text) || '');
+      showModal(`<h3 style="margin-bottom:4px;">✨ Describe your meal</h3>
+        <p class="item-meta" style="line-height:1.45; margin-bottom:8px;">Say what you ate, restaurant items included. An AI estimates the calories and macros from what it knows about the menu. It can’t look up exact, current menus, so check the numbers before you log.</p>
+        <textarea id="describe-text" rows="3" maxlength="400" placeholder="e.g. Taco Bell Crunchwrap Supreme and a medium Baja Blast" style="margin-bottom:8px;">${esc(q)}</textarea>
+        <button type="button" class="btn-primary" onclick="analyzeMealText($('describe-text').value)">Estimate</button><button type="button" onclick="closeModal()">Cancel</button>`);
+      setTimeout(() => { const t = $('describe-text'); if (t) t.focus(); }, 60);
+    }
+    function analyzeMealText(text) {
+      text = String(text || '').trim(); if (text.length < 3) { toast('Describe the meal in a few words'); return; }
+      photoJob = { kind: 'text', text, b64: '', preview: '', items: [], notes: '', state: 'busy', error: '', credits: null, cat: $('meal-cat') ? $('meal-cat').value : 'Lunch', seq: 0 };
+      analyzeMealPhoto('');
     }
 
     // Shrink the photo before upload: faster, cheaper, and plenty of detail for food.
@@ -4064,11 +4087,11 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         if (!tok) throw Object.assign(new Error('auth'), { friendly: 'Your sign-in expired. Sign in again to use photo logging.' });
         const res = await fetch(`${String(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/${PHOTO_FN}`, {
           method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CFG.SUPABASE_ANON_KEY || '' },
-          body: JSON.stringify({ image: job.b64, mime: 'image/jpeg', hint: job.hint })
+          body: JSON.stringify(job.kind === 'text' ? { text: job.text, hint: job.hint } : { image: job.b64, mime: 'image/jpeg', hint: job.hint })
         });
         let body = null; try { body = await res.json(); } catch (e) { body = null; }
         if (my !== job.seq || photoJob !== job) return;                                            // superseded or cancelled
-        if (!res.ok) { job.state = 'error'; job.error = photoFriendlyError(res.status, body); renderPhotoModal(); return; }
+        if (!res.ok) { job.state = 'error'; job.error = (job.kind === 'text' && res.status === 400 && body && /^(image|body)$/.test(body.error || '')) ? 'Your server function needs the latest update before it can estimate from a description. Copy supabase/functions/food-photo/index.ts into your Supabase function again (see PHOTO-SETUP), then try once more.' : photoFriendlyError(res.status, body); renderPhotoModal(); return; }
         job.items = ((body && body.items) || []).map((i, n) => ({ id: n, on: true, mult: 1, name: String(i.name || 'Food'), portion: String(i.portion || ''), confidence: i.confidence || 'medium',
           grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0,
           base: { grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0 } }));
@@ -4086,20 +4109,22 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     const confBadge = c => `<span class="conf conf-${esc(c)}">${c === 'high' ? 'Confident' : c === 'low' ? 'Rough guess' : 'Estimate'}</span>`;
     function renderPhotoModal() {
       const j = photoJob; if (!j) return;
-      const thumb = j.preview ? `<img class="pthumb" src="${j.preview}" alt="Your meal photo" />` : '';
+      const isText = j.kind === 'text', thumb = isText ? `<div class="notice" style="margin:6px 0;">“${esc(j.text)}”</div>` : (j.preview ? `<img class="pthumb" src="${j.preview}" alt="Your meal photo" />` : '');
+      const again = isText ? `<button type="button" class="btn-ghost" onclick="openDescribeMeal(photoJob.text)">Edit description</button>` : `<button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button>`;
+      const pick = isText ? '' : `<button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button>`;
       if (j.state === 'busy') { showModal(`<h3>Looking at your meal…</h3>${thumb}<div class="item-meta center" style="padding:6px 0;">Estimating foods and portions. This usually takes a few seconds.</div><button type="button" onclick="cancelMealPhoto()">Cancel</button>`); return; }
-      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${j.b64 ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button></div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
-      if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || 'I couldn’t see any food or drink in this photo.')}</div>${hintBox(j)}<div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button></div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${(j.b64 || isText) ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<div class="row-2">${again}${pick || '<span></span>'}</div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || (isText ? 'I couldn’t find a food or drink in that description.' : 'I couldn’t see any food or drink in this photo.'))}</div>${hintBox(j)}<div class="row-2">${again}${pick || '<span></span>'}</div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
       showModal(`<h3 style="margin-bottom:2px;">Here’s what I see</h3>
-        <div class="pwrap">${thumb}<div class="item-meta" style="line-height:1.4;">${esc(j.notes) || 'Check the portions and adjust anything that looks off.'}</div></div>
-        <div class="notice" style="margin:2px 0;">Photo estimates can be off by 20–30% or more. Check the portions, then log.</div>
-        ${j.provider === 'gemini' ? '<div class="item-meta" style="line-height:1.4;">Analysed by Google Gemini. On Google’s free tier, Google may use this photo to improve its products.</div>' : ''}
+        ${isText ? `${thumb}<div class="item-meta" style="line-height:1.4; margin-bottom:6px;">${esc(j.notes) || 'Check the numbers and adjust anything that looks off.'}</div>` : `<div class="pwrap">${thumb}<div class="item-meta" style="line-height:1.4;">${esc(j.notes) || 'Check the portions and adjust anything that looks off.'}</div></div>`}
+        <div class="notice" style="margin:2px 0;">${isText ? 'Estimates from a description can be well off, especially for restaurant items. Compare with the restaurant’s own nutrition page if you can, then log.' : 'Photo estimates can be off by 20–30% or more. Check the portions, then log.'}</div>
+        ${j.provider === 'gemini' ? `<div class="item-meta" style="line-height:1.4;">Analysed by Google Gemini. On Google’s free tier, Google may use this ${isText ? 'description' : 'photo'} to improve its products.</div>` : ''}
         <div id="photo-items">${j.items.map(photoItemHtml).join('')}</div>
         <div class="ptotal"><span>Total (<span id="photo-count">0</span> selected)</span><b id="photo-total"></b></div>
         <div class="row-2"><div><label>Add to</label><select id="photo-cat">${catOptions(j.cat)}</select></div><div><label>&nbsp;</label><button type="button" class="add-btn" id="photo-log" onclick="logPhotoItems()">Log selected</button></div></div>
         ${hintBox(j)}
-        <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} photo estimates used today` : ''}</div>
-        <div class="row-2"><button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button><button type="button" onclick="cancelMealPhoto()">Cancel</button></div>`);
+        <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} AI estimates used today` : ''}</div>
+        <div class="row-2">${again}<button type="button" onclick="cancelMealPhoto()">Cancel</button></div>`);
       photoTotals();
     }
     const hintBox = j => `<div class="sub-box"><label>Not quite right? Tell me what it is</label><div class="searchbar" style="grid-template-columns:1fr auto;"><input type="text" id="photo-hint" maxlength="200" value="${esc(j.hint || '')}" placeholder="e.g. cauliflower rice, not white rice" /><button type="button" class="btn-primary btn-small" onclick="analyzeMealPhoto($('photo-hint').value)">Re-check</button></div></div>`;
