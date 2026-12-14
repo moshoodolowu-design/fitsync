@@ -27,6 +27,8 @@ Rules:
 - Estimate the portion actually shown. Use visual cues: plate or bowl size, utensils, hands, packaging, glasses. Give a grams estimate and a plain-language portion such as "1 cup cooked (~180 g)" or "2 slices (~60 g)".
 - Give calories, protein, carbs, fat and fibre for THAT portion, using typical values for how the food is usually prepared. Include visible oils, sauces and dressings. Do not invent ingredients you cannot see or reasonably infer.
 - If a nutrition label or menu text is visible, prefer it.
+- If the person names a restaurant or a menu item (for example "Taco Bell Crunchwrap Supreme"), use that restaurant's published nutrition if you know it. If you are not sure of the exact figures, give your best estimate, set confidence to "low", and say so in "notes". Never present a guess as an exact published value.
+- If the person describes a meal in words instead of sending a photo, itemise what they describe and assume typical portions unless they give amounts.
 - Set confidence to "high" for simple single foods, "medium" for typical plates, and "low" for mixed dishes, soups, sauces, or anything hard to see.
 - Put assumptions and anything that could change the estimate in "notes" (one or two short sentences).
 - If the photo does not show food or drink, set is_food to false, return no items, and say what you see in "notes".
@@ -88,9 +90,11 @@ export function sanitize(input: any) {
 export type Deps = { env: (k: string) => string | undefined; fetch: typeof fetch };
 type AiResult = { ok: true; input: any; model: string } | { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): AiResult => ({ ok: false, status, error, message });
-const userText = (hint: string) => hint ? `The person says this is: "${hint}". Estimate this meal.` : 'Estimate this meal.';
+const userText = (hint: string, text = '') => text
+  ? `The person describes what they ate: "${text}".${hint ? ` Extra detail from them: "${hint}".` : ''} Estimate this meal.`
+  : hint ? `The person says this is: "${hint}". Estimate this meal.` : 'Estimate this meal.';
 
-async function callAnthropic(deps: Deps, key: string, mime: string, data: string, hint: string): Promise<AiResult> {
+async function callAnthropic(deps: Deps, key: string, mime: string, data: string, hint: string, desc = ''): Promise<AiResult> {
   const model = deps.env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 55_000);
   let reply: Response;
@@ -100,7 +104,7 @@ async function callAnthropic(deps: Deps, key: string, mime: string, data: string
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model, max_tokens: 1800, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: 'report_meal' },
-        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data } }, { type: 'text', text: userText(hint) }] }],
+        messages: [{ role: 'user', content: [...(data ? [{ type: 'image', source: { type: 'base64', media_type: mime, data } }] : []), { type: 'text', text: userText(hint, desc) }] }],
       }),
     });
   } catch (e: any) {
@@ -121,7 +125,7 @@ async function callAnthropic(deps: Deps, key: string, mime: string, data: string
 }
 
 // Google Gemini (free tier available). Free-tier quotas are per model, so on "rate limited" or "not found" we try the next model in the list.
-async function callGemini(deps: Deps, key: string, mime: string, data: string, hint: string): Promise<AiResult> {
+async function callGemini(deps: Deps, key: string, mime: string, data: string, hint: string, desc = ''): Promise<AiResult> {
   const models = (deps.env('GEMINI_MODELS') || deps.env('GEMINI_MODEL') || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite')
     .split(',').map((m) => m.trim()).filter(Boolean).slice(0, 4);
   let last: AiResult = fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.'), limited = false;
@@ -133,7 +137,7 @@ async function callGemini(deps: Deps, key: string, mime: string, data: string, h
         method: 'POST', signal: ctl.signal, headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text: userText(hint) }] }],
+          contents: [{ role: 'user', parts: [...(data ? [{ inline_data: { mime_type: mime, data } }] : []), { text: userText(hint, desc) }] }],
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: TOOL.input_schema, maxOutputTokens: 4096 },
         }),
       });
@@ -178,15 +182,19 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   } catch (_e) { /* treated as not signed in below */ }
   if (!user?.id) return json(401, { error: 'auth', message: 'Your sign-in expired. Sign in again to use photo logging.' });
 
-  // 2) Validate the request.
+  // 2) Validate the request: a photo, or a written description of the meal.
   let body: any; try { body = await req.json(); } catch (_e) { return json(400, { error: 'body', message: 'Bad request.' }); }
-  const mime = String(body?.mime || 'image/jpeg').toLowerCase();
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return json(415, { error: 'type', message: 'Use a JPEG, PNG or WebP photo.' });
-  const data = String(body?.image || '').replace(/^data:[^,]+,/, '').replace(/\s+/g, '');
-  if (data.length < 400) return json(400, { error: 'image', message: 'That photo looks empty. Try again.' });
-  if (data.length > 3_000_000) return json(413, { error: 'size', message: 'That photo is too large. Try again.' });
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data.slice(0, 2000))) return json(400, { error: 'image', message: 'That photo couldn’t be read.' });
-  const hint = clean(body?.hint, 200);
+  const mime = String(body?.mime || 'image/jpeg').toLowerCase(), hint = clean(body?.hint, 200), text = clean(body?.text, 400);
+  let data = '';
+  if (body?.image) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return json(415, { error: 'type', message: 'Use a JPEG, PNG or WebP photo.' });
+    data = String(body.image).replace(/^data:[^,]+,/, '').replace(/\s+/g, '');
+    if (data.length < 400) return json(400, { error: 'image', message: 'That photo looks empty. Try again.' });
+    if (data.length > 3_000_000) return json(413, { error: 'size', message: 'That photo is too large. Try again.' });
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data.slice(0, 2000))) return json(400, { error: 'image', message: 'That photo couldn’t be read.' });
+  } else if (text.length < 3) {
+    return json(400, { error: 'input', message: 'Add a photo, or describe the meal in a few words.' });
+  }
 
   // 3) Take one credit (per-person and global daily caps are enforced in the database, not here).
   const userLimit = Number(deps.env('AI_DAILY_LIMIT') || 30), globalLimit = Number(deps.env('AI_GLOBAL_LIMIT') || 300);
@@ -204,7 +212,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   // 4) Ask the AI. If it fails, give the credit back: only successful estimates count against the daily limit.
-  const result = provider === 'gemini' ? await callGemini(deps, KEY, mime, data, hint) : await callAnthropic(deps, KEY, mime, data, hint);
+  const result = provider === 'gemini' ? await callGemini(deps, KEY, mime, data, hint, data ? '' : text) : await callAnthropic(deps, KEY, mime, data, hint, data ? '' : text);
   if (!result.ok) {
     try { await rpc('fs_ai_refund_credit', {}); } catch (_e) { /* best effort */ }
     return json(result.status, { error: result.error, message: result.message });
