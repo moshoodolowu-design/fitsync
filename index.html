@@ -1097,8 +1097,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '4.1.0';
+    const APP_VERSION = '4.1.1';
     const CHANGELOG = [
+      { v: '4.1.1', d: '2026-12-18', items: [
+        'The Home Workout card now shows what you actually did today (sets logged, exercises, volume and any exercise recorded by your watch) instead of saying Rest day when nothing was planned'
+      ]},
       { v: '4.1.0', d: '2026-12-18', items: [
         'Describe it instead: type what you ate, restaurant menu items included (for example a Taco Bell Crunchwrap Supreme), and an AI estimates the calories and macros for you to check and log. Needs the photo-logging setup and an updated server function'
       ]},
@@ -2978,9 +2981,23 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         list.innerHTML = exs.map((ex, i) => { const isDone = done.has(ex.name.toLowerCase());
           return `<div class="plan-line"><button type="button" class="plan-row ${isDone ? 'done' : ''}" onclick="prefillSingleScheduledExercise(${dow}, ${i})"><span class="plan-check">${isDone ? ic('check') : ''}</span><span class="plan-main"><b>${esc(ex.name)}</b><small>${esc(ex.sets)} × ${esc(ex.reps)} @ ${esc(ex.weight)} lbs</small></span>${ic('chev-r')}</button>${exInfoBtn(ex.name)}</div>`; }).join('');
       }
-      const tb = $('tile-workout-body'); if (tb) tb.innerHTML = exs.length
-        ? `<div class="tile-big" style="font-size:1.15rem;">${esc(sched.title)}</div><div class="item-meta">${doneCount} of ${exs.length} exercises logged</div><button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">${doneCount ? 'Continue' : 'Start'}</button>`
-        : `<div class="tile-big" style="font-size:1.15rem;">Rest day</div><div class="item-meta">Nothing planned for ${dayName}</div><button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">Open</button>`;
+      // The Home card shows what you actually did (sets you logged and exercise your watch recorded), then falls back to the plan.
+      const tb = $('tile-workout-body');
+      if (tb) {
+        const dayLifts = lifts.filter(l => l.date === d), dayActs = (typeof activities !== 'undefined' ? activities : []).filter(a => a.date === d);
+        if (dayLifts.length || dayActs.length) {
+          const sets = dayLifts.reduce((s, l) => s + (Number(l.sets) || 1), 0), vol = Math.round(dayLifts.reduce((s, l) => s + (Number(l.sets) || 0) * (Number(l.reps) || 0) * (Number(l.weight) || 0), 0));
+          const names = [...new Set(dayLifts.map(l => l.name))], mins = dayActs.reduce((s, a) => s + (a.min || 0), 0), small = t => `<small style="font-size:.9rem; font-weight:600;"> ${t}</small>`;
+          const big = dayLifts.length ? `${sets}${small(sets === 1 ? 'set' : 'sets')}` : `${dayActs.length}${small(dayActs.length === 1 ? 'activity' : 'activities')}`;
+          const line1 = [dayLifts.length ? `${names.length} exercise${names.length === 1 ? '' : 's'}` : '', vol ? `${vol.toLocaleString()} lbs` : '', dayActs.length ? (dayLifts.length ? `+ ${dayActs.length} from your devices` : `${mins} min`) : ''].filter(Boolean).join(' · ');
+          const line2 = dayLifts.length ? names.slice(0, 2).map(esc).join(', ') + (names.length > 2 ? ` +${names.length - 2} more` : '') : dayActs.slice(0, 2).map(a => esc(prettyType(a.type))).join(', ');
+          tb.innerHTML = `<div class="tile-big">${big}</div><div class="item-meta">${line1}</div><div class="item-meta" style="margin-top:2px;">${line2}</div>${exs.length ? `<div class="item-meta">${doneCount} of ${exs.length} planned</div>` : ''}<button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">Continue</button>`;
+        } else if (exs.length) {
+          tb.innerHTML = `<div class="tile-big" style="font-size:1.15rem;">${esc(sched.title)}</div><div class="item-meta">${doneCount} of ${exs.length} exercises logged</div><button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">Start</button>`;
+        } else {
+          tb.innerHTML = `<div class="tile-big" style="font-size:1.15rem;">Rest day</div><div class="item-meta">Nothing planned for ${dayName}</div><button class="mini-btn" style="margin-top:6px" onclick="switchTab('train')">Open</button>`;
+        }
+      }
     }
 
     // ---------------- Diary cards ----------------
@@ -3712,7 +3729,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       card.style.display = (list.length || (healthCfg.on && healthCfg.cats.workouts)) ? '' : 'none';
       $('activity-sub').textContent = list.length ? `${list.reduce((s, a) => s + a.min, 0)} min · ${list.reduce((s, a) => s + a.kcal, 0)} kcal` : '';
       $('activity-list').innerHTML = list.length ? list.map(a => `<div class="set-row"><div><div class="set-name">${esc(prettyType(a.type))}</div><div class="set-sub">${esc(new Date(a.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))} · ${a.min} min${a.kcal ? ` · ${a.kcal} kcal` : ''}${a.dist ? ` · ${a.dist >= 1000 ? r1(a.dist / 1609.34) + ' mi' : a.dist + ' m'}` : ''}</div><div><span class="badge badge-user">${esc(a.src)}</span></div></div></div>`).join('') : '<div class="empty-msg">No exercise recorded by your devices for this day.</div>';
-      const x = $('tile-workout-extra'); if (x) x.textContent = list.length ? `+ ${list.length} from your devices (${list.reduce((s, a) => s + a.min, 0)} min)` : '';
+      const x = $('tile-workout-extra'); if (x) x.textContent = '';                                // device sessions are now counted in the Workout card itself
     }
     function sleepStagesHtml(b) {
       const s = b && b.sleepStages; if (!s) return '';
