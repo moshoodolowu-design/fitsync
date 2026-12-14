@@ -19,6 +19,9 @@ th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-a
 <div class="top">FitSync Elite · step-by-step setup guide · v3.2.0</div>
 <main>
 <h1>Photo logging setup (about 10 minutes, one time)</h1>
+<blockquote>
+<p><strong>Updating from an older version?</strong> The server function now also understands written descriptions (“Taco Bell Crunchwrap Supreme and a Baja Blast”). To turn that on, open your <code>food-photo</code> function in Supabase (Edge Functions → food-photo), replace all of its code with the latest <code>supabase/functions/food-photo/index.ts</code> from GitHub, and tap <strong>Deploy</strong>. Your key, secrets and limits stay as they are.</p>
+</blockquote>
 <p>"Snap a meal" lets you take a photo of your food and have an AI estimate the foods, portions and calories. It needs a small private server piece, because the AI key must <strong>never</strong> sit inside the app where anyone could copy it. You'll do three things in a browser: get an AI key, run one SQL block, and paste one function into Supabase.</p>
 <h2>Free or paid? Pick one</h2>
 <table>
@@ -94,6 +97,7 @@ th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-a
 <li>Save. (If you add both keys, Claude is used unless you also add <code>AI_PROVIDER</code> = <code>gemini</code>.)</li>
 </ol>
 <h2>Part 5: Try it</h2>
+<p>You can also tap <strong>✨ Describe it instead</strong> under the food search bar and type what you ate. This is the way to log restaurant and chain items that no free database has. It uses the same key and daily limit as photos.</p>
 <ol>
 <li>Update the app (v3.4.1) and sign in. Photo logging needs an account.</li>
 <li><strong>Diary → + on a meal → the camera icon</strong> next to the barcode icon.</li>
