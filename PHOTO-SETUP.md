@@ -1,5 +1,7 @@
 # Photo logging setup (about 10 minutes, one time)
 
+> **Updating from an older version?** The server function now also understands written descriptions (“Taco Bell Crunchwrap Supreme and a Baja Blast”). To turn that on, open your `food-photo` function in Supabase (Edge Functions → food-photo), replace all of its code with the latest `supabase/functions/food-photo/index.ts` from GitHub, and tap **Deploy**. Your key, secrets and limits stay as they are.
+
 "Snap a meal" lets you take a photo of your food and have an AI estimate the foods, portions and calories. It needs a small private server piece, because the AI key must **never** sit inside the app where anyone could copy it. You'll do three things in a browser: get an AI key, run one SQL block, and paste one function into Supabase.
 
 ## Free or paid? Pick one
@@ -57,6 +59,9 @@ Both work the same in the app. You can start free and switch later by changing o
 3. Save. (If you add both keys, Claude is used unless you also add `AI_PROVIDER` = `gemini`.)
 
 ## Part 5: Try it
+
+You can also tap **✨ Describe it instead** under the food search bar and type what you ate. This is the way to log restaurant and chain items that no free database has. It uses the same key and daily limit as photos.
+
 
 1. Update the app (v3.4.1) and sign in. Photo logging needs an account.
 2. **Diary → + on a meal → the camera icon** next to the barcode icon.
