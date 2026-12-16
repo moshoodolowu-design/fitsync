@@ -7,10 +7,12 @@
 //   FREE:  GEMINI_API_KEY      key from aistudio.google.com (free tier; Google may use free-tier content to improve its products)
 //   PAID:  ANTHROPIC_API_KEY   key from platform.claude.com (about 1 US cent per photo)
 //   AI_PROVIDER       optional: "gemini" or "anthropic" (default: whichever key you added; Anthropic if both)
-//   GEMINI_MODELS     optional, comma-separated, tried in order (default gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite)
+//   GEMINI_MODELS     optional, comma-separated, tried in order (default gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash)
 //   ANTHROPIC_MODEL   optional, default claude-sonnet-5-5   (claude-haiku-5-5 is ~10x cheaper, a bit less accurate)
 //   AI_DAILY_LIMIT    optional, photos per person per day, default 30
 //   AI_GLOBAL_LIMIT   optional, photos per day across everyone, default 300
+//   GEMINI_THINKING   optional: low (default), minimal, medium, high, or default (let the model decide; slower)
+//   AI_TIMEOUT_MS     optional: longest wait for one AI attempt, default 25000
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -88,16 +90,16 @@ export function sanitize(input: any) {
 }
 
 export type Deps = { env: (k: string) => string | undefined; fetch: typeof fetch };
-type AiResult = { ok: true; input: any; model: string } | { ok: false; status: number; error: string; message: string };
-const fail = (status: number, error: string, message: string): AiResult => ({ ok: false, status, error, message });
+type AiResult = ({ ok: true; input: any; model: string } | { ok: false; status: number; error: string; message: string }) & { tried?: string[] };
+const fail = (status: number, error: string, message: string, tried?: string[]): AiResult => ({ ok: false, status, error, message, tried });
 const userText = (hint: string, text = '') => text
   ? `The person describes what they ate: "${text}".${hint ? ` Extra detail from them: "${hint}".` : ''} Estimate this meal.`
   : hint ? `The person says this is: "${hint}". Estimate this meal.` : 'Estimate this meal.';
 
 async function callAnthropic(deps: Deps, key: string, mime: string, data: string, hint: string, desc = ''): Promise<AiResult> {
-  const model = deps.env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 55_000);
-  let reply: Response;
+  const model = deps.env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', t0 = Date.now();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Number(deps.env('AI_TIMEOUT_MS')) || 40_000);
+  let reply: Response, raw = '';
   try {
     reply = await deps.fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: ctl.signal,
@@ -107,61 +109,76 @@ async function callAnthropic(deps: Deps, key: string, mime: string, data: string
         messages: [{ role: 'user', content: [...(data ? [{ type: 'image', source: { type: 'base64', media_type: mime, data } }] : []), { type: 'text', text: userText(hint, desc) }] }],
       }),
     });
+    raw = await reply.text();                                          // the whole answer has to arrive inside the same deadline
   } catch (e: any) {
-    return fail(504, 'timeout', e?.name === 'AbortError' ? 'The analysis took too long. Try again.' : 'Couldn’t reach the AI service. Try again.');
+    return fail(504, 'timeout', e?.name === 'AbortError' ? 'The analysis took too long. Try again.' : 'Couldn’t reach the AI service. Try again.', [`${model} timed out after ${Math.round((Date.now() - t0) / 1000)}s`]);
   } finally { clearTimeout(timer); }
+  const tried = [`${model} ${reply.status} ${((Date.now() - t0) / 1000).toFixed(1)}s`];
   if (!reply.ok) {
-    console.error('anthropic error', reply.status, (await reply.text()).slice(0, 300));
-    if (reply.status === 401 || reply.status === 403) return fail(502, 'ai-key', 'The AI key was rejected. Check ANTHROPIC_API_KEY.');
-    if (reply.status === 402 || reply.status === 429 || reply.status === 529) return fail(503, 'busy', 'The AI service is busy or out of credit. Try again later.');
-    if (reply.status === 404) return fail(502, 'model', 'The AI model name isn’t available. Check ANTHROPIC_MODEL.');
-    return fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.');
+    console.error('anthropic error', reply.status, raw.slice(0, 300));
+    if (reply.status === 401 || reply.status === 403) return fail(502, 'ai-key', 'The AI key was rejected. Check ANTHROPIC_API_KEY.', tried);
+    if (reply.status === 402 || reply.status === 429 || reply.status === 529) return fail(503, 'busy', 'The AI service is busy or out of credit. Try again later.', tried);
+    if (reply.status === 404) return fail(502, 'model', 'The AI model name isn’t available. Check ANTHROPIC_MODEL.', tried);
+    return fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.', tried);
   }
-  const msg: any = await reply.json();
-  if (msg?.stop_reason === 'refusal') return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.');
+  let msg: any; try { msg = JSON.parse(raw); } catch (_e) { return fail(502, 'ai', 'The AI didn’t return a usable estimate. Try again.', tried); }
+  if (msg?.stop_reason === 'refusal') return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.', tried);
   const call = (msg?.content || []).find((c: any) => c?.type === 'tool_use');
-  if (!call) return fail(502, 'ai', 'The AI didn’t return an estimate. Try again.');
-  return { ok: true, input: call.input, model };
+  if (!call) return fail(502, 'ai', 'The AI didn’t return an estimate. Try again.', tried);
+  return { ok: true, input: call.input, model, tried };
 }
 
 // Google Gemini (free tier available). Free-tier quotas are per model, so on "rate limited" or "not found" we try the next model in the list.
+// Gemini 3 models "think" before answering by default, which is slow and pointless for reading a meal, so thinking is set to LOW.
+// Everything (including reading the full answer) must finish inside one overall deadline, so a slow model can never stall you for minutes.
 async function callGemini(deps: Deps, key: string, mime: string, data: string, hint: string, desc = ''): Promise<AiResult> {
-  const models = (deps.env('GEMINI_MODELS') || deps.env('GEMINI_MODEL') || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite')
+  const models = (deps.env('GEMINI_MODELS') || deps.env('GEMINI_MODEL') || 'gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash')
     .split(',').map((m) => m.trim()).filter(Boolean).slice(0, 4);
+  const thinking = (deps.env('GEMINI_THINKING') || 'low').toLowerCase(), per = Number(deps.env('AI_TIMEOUT_MS')) || 25_000, deadline = Date.now() + Math.round(per * 1.8), tried: string[] = [];
   let last: AiResult = fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.'), limited = false;
+  const body = (withThinking: boolean) => JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: 'user', parts: [...(data ? [{ inline_data: { mime_type: mime, data } }] : []), { text: userText(hint, desc) }] }],
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: TOOL.input_schema, maxOutputTokens: 3000, ...(withThinking && thinking !== 'default' ? { thinkingConfig: { thinkingLevel: thinking } } : {}) },
+  });
   for (const model of models) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 28_000);
-    let r: Response;
-    try {
-      r = await deps.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST', signal: ctl.signal, headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: 'user', parts: [...(data ? [{ inline_data: { mime_type: mime, data } }] : []), { text: userText(hint, desc) }] }],
-          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: TOOL.input_schema, maxOutputTokens: 4096 },
-        }),
-      });
-    } catch (e: any) {
-      last = fail(504, 'timeout', e?.name === 'AbortError' ? 'The analysis took too long. Try again.' : 'Couldn’t reach the AI service. Try again.'); continue;
-    } finally { clearTimeout(timer); }
-    if (r.status === 429) { limited = true; continue; }
-    if (r.status === 404 || r.status >= 500) { last = fail(r.status === 404 ? 502 : 503, r.status === 404 ? 'model' : 'busy', r.status === 404 ? 'None of the AI model names are available. Check GEMINI_MODELS.' : 'The AI service is busy. Try again in a moment.'); continue; }
-    if (!r.ok) {
-      const body = (await r.text()).slice(0, 400); console.error('gemini error', model, r.status, body);
-      if (r.status === 401 || r.status === 403 || /API[_ ]?KEY/i.test(body)) return fail(502, 'ai-key', 'The AI key was rejected. Check GEMINI_API_KEY.');
-      last = fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.'); continue;
+    for (const withThinking of [true, false]) {                         // second pass only if the model rejects the thinking setting
+      const left = deadline - Date.now(); if (left < Math.min(4000, per / 4)) { tried.push(`${model} skipped (out of time)`); break; }
+      const t0 = Date.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Math.min(per, left));
+      let r: Response, raw = '';
+      try {
+        r = await deps.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST', signal: ctl.signal, headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: body(withThinking),
+        });
+        raw = await r.text();                                            // the whole answer has to arrive inside the deadline
+      } catch (e: any) {
+        tried.push(`${model} ${e?.name === 'AbortError' ? 'timed out' : 'unreachable'} after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+        last = fail(504, 'timeout', e?.name === 'AbortError' ? 'The analysis took too long. Try again.' : 'Couldn’t reach the AI service. Try again.'); break;
+      } finally { clearTimeout(timer); }
+      tried.push(`${model} ${r.status} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      if (r.status === 429) { limited = true; break; }
+      if (r.status === 404 || r.status >= 500) { last = fail(r.status === 404 ? 502 : 503, r.status === 404 ? 'model' : 'busy', r.status === 404 ? 'None of the AI model names are available. Check GEMINI_MODELS.' : 'The AI service is busy. Try again in a moment.'); break; }
+      if (!r.ok) {
+        const text = raw.slice(0, 400); console.error('gemini error', model, r.status, text);
+        if (withThinking && r.status === 400 && /thinking/i.test(text)) continue;      // this model doesn't take a thinking level: retry the same model without it
+        if (r.status === 401 || r.status === 403 || /API[_ ]?KEY/i.test(text)) return fail(502, 'ai-key', 'The AI key was rejected. Check GEMINI_API_KEY.', tried);
+        last = fail(502, 'ai', 'The AI couldn’t analyse that photo. Try a clearer one.'); break;
+      }
+      let j: any; try { j = JSON.parse(raw); } catch (_e) { last = fail(502, 'ai', 'The AI didn’t return a usable estimate. Try again.'); break; }
+      if (j?.promptFeedback?.blockReason) return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.', tried);
+      const cand = j?.candidates?.[0], text = (cand?.content?.parts || []).filter((p: any) => !p?.thought).map((p: any) => p?.text || '').join('').trim();
+      if (!text) { if (/SAFETY|BLOCK|PROHIBITED/i.test(String(cand?.finishReason || ''))) return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.', tried); break; }
+      try { return { ok: true, input: JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')), model, tried }; }
+      catch (_e) { last = fail(502, 'ai', 'The AI didn’t return a usable estimate. Try again.'); }
+      break;
     }
-    const j: any = await r.json();
-    if (j?.promptFeedback?.blockReason) return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.');
-    const cand = j?.candidates?.[0], text = (cand?.content?.parts || []).map((p: any) => p?.text || '').join('').trim();
-    if (!text) { if (/SAFETY|BLOCK|PROHIBITED/i.test(String(cand?.finishReason || ''))) return fail(422, 'refused', 'The AI couldn’t analyse that photo. Try a different one.'); continue; }
-    try { return { ok: true, input: JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')), model }; }
-    catch (_e) { last = fail(502, 'ai', 'The AI didn’t return a usable estimate. Try again.'); }
   }
-  return limited ? fail(503, 'busy', 'Google’s free limit has been reached for now. Try again later; it resets daily.') : last;
+  const res = limited ? fail(503, 'busy', 'Google’s free limit has been reached for now. Try again later; it resets daily.') : last;
+  return { ...res, tried };
 }
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
+  const T0 = Date.now(), sec = (a: number, b = Date.now()) => Math.round((b - a) / 100) / 10;      // seconds, one decimal
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json(405, { error: 'method', message: 'Use POST.' });
 
@@ -181,6 +198,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (who.ok) user = await who.json();
   } catch (_e) { /* treated as not signed in below */ }
   if (!user?.id) return json(401, { error: 'auth', message: 'Your sign-in expired. Sign in again to use photo logging.' });
+  const T1 = Date.now();
 
   // 2) Validate the request: a photo, or a written description of the meal.
   let body: any; try { body = await req.json(); } catch (_e) { return json(400, { error: 'body', message: 'Bad request.' }); }
@@ -211,13 +229,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(429, { error: 'limit', message: msg });
   }
 
+  const T2 = Date.now();
   // 4) Ask the AI. If it fails, give the credit back: only successful estimates count against the daily limit.
   const result = provider === 'gemini' ? await callGemini(deps, KEY, mime, data, hint, data ? '' : text) : await callAnthropic(deps, KEY, mime, data, hint, data ? '' : text);
+  const T3 = Date.now(), timing = { total: sec(T0, T3), auth: sec(T0, T1), credit: sec(T1, T2), ai: sec(T2, T3), tried: result.tried || [] };
+  console.log('food-photo timing', JSON.stringify({ provider, kind: data ? 'photo' : 'text', ok: result.ok, ...timing }));
   if (!result.ok) {
     try { await rpc('fs_ai_refund_credit', {}); } catch (_e) { /* best effort */ }
-    return json(result.status, { error: result.error, message: result.message });
+    return json(result.status, { error: result.error, message: result.message, timing });
   }
-  return json(200, { ...sanitize(result.input), credits: { used: credit.used, limit: credit.limit }, model: result.model, provider });
+  return json(200, { ...sanitize(result.input), credits: { used: credit.used, limit: credit.limit }, model: result.model, provider, timing });
 }
 
 // Start the server (skipped when the file is imported by a test).
