@@ -76,7 +76,9 @@ Add these the same way as the key in Part 4 (all optional):
 | Secret name | What it does | Default |
 |---|---|---|
 | `AI_PROVIDER` | `gemini` or `anthropic`. Only needed if you add both keys | whichever key you added (Claude if both) |
-| `GEMINI_MODELS` | Gemini models to try, in order, separated by commas | `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite` |
+| `GEMINI_MODELS` | Gemini models to try, in order, separated by commas. The default puts the fastest first. | `gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash` |
+| `GEMINI_THINKING` | How hard Gemini “thinks” before answering: `low` (default, fast), `minimal` (fastest), `medium`, `high`, or `default` (slowest) | `low` |
+| `AI_TIMEOUT_MS` | Longest wait for one AI attempt, in milliseconds | `25000` |
 | `ANTHROPIC_MODEL` | Claude model. `claude-haiku-5-5` is about 10× cheaper, a bit less accurate | `claude-sonnet-5-5` |
 | `AI_DAILY_LIMIT` | Photos per person per day | 30 |
 | `AI_GLOBAL_LIMIT` | Photos per day across everyone | 300 |
@@ -94,6 +96,14 @@ Add these the same way as the key in Part 4 (all optional):
 | "busy or out of credit" (Claude) | Add credit in your Anthropic account, or try again in a minute. |
 | "None of the AI model names are available" | Google renamed its models. Set `GEMINI_MODELS` to current names from aistudio.google.com. |
 | "used your 30 photo estimates for today" | The app's daily limit. It resets at midnight UTC, or raise `AI_DAILY_LIMIT`. |
+
+## If an estimate is slow
+
+- A normal estimate takes about **5 to 15 seconds**. The screen shows a live timer. After 50 seconds the app stops waiting and tells you.
+- If one fails or is slow, the screen shows **how long it took and which AI models were tried**, for example `gemini-3.5-flash-lite 429 0.4s → gemini-3.6-flash 200 5.1s`. A `429` means Google's free limit was hit on that model and the next one was used.
+- Make sure your server function is the **latest version** (copy `supabase/functions/food-photo/index.ts` from GitHub again and deploy). Older versions let Gemini think for a long time.
+- Still slow? Try `GEMINI_THINKING` = `minimal`, or switch to a different provider.
+- Supabase's **Edge Functions → food-photo → Logs** also records each request's timing.
 
 ## Good to know
 
