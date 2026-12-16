@@ -1097,8 +1097,11 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '4.1.1';
+    const APP_VERSION = '4.1.2';
     const CHANGELOG = [
+      { v: '4.1.2', d: '2026-12-16', items: [
+        'AI estimates are much faster and can no longer stall for minutes: the AI is told not to over-think, there is a hard time limit, a live timer shows while you wait, and slow or failed estimates show where the time went'
+      ]},
       { v: '4.1.1', d: '2026-12-18', items: [
         'The Home Workout card now shows what you actually did today (sets logged, exercises, volume and any exercise recorded by your watch) instead of saying Rest day when nothing was planned'
       ]},
@@ -4025,6 +4028,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     // FitSync never stores the photo.
     // ====================================================================
     const PHOTO_FN = 'food-photo', PHOTO_MULTS = [0.5, 1, 1.5, 2];
+    let PHOTO_TIMEOUT_MS = 50000, PHOTO_SESSION_MS = 8000;                 // longest we wait for the AI, and for checking your sign-in
     let photoJob = null;
 
     function photoFriendlyError(status, body) {
@@ -4098,29 +4102,36 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     async function analyzeMealPhoto(hint) {
       const job = photoJob; if (!job) return; const my = ++job.seq;
       job.state = 'busy'; job.error = ''; job.hint = hint || ''; renderPhotoModal();
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 70000);
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), PHOTO_TIMEOUT_MS);
+      job.t0 = Date.now(); clearInterval(job.tick);
+      job.tick = setInterval(() => { const el = $('ai-wait'); if (!el) return; const n = Math.round((Date.now() - job.t0) / 1000); el.textContent = n < 15 ? `${n} s` : `${n} s · taking longer than usual…`; }, 1000);
       try {
-        const sess = await sb.auth.getSession(), tok = sess && sess.data && sess.data.session && sess.data.session.access_token;
+        const sess = await Promise.race([sb.auth.getSession(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('session'), { friendly: 'Couldn’t check your sign-in. Check your connection and try again.' })), PHOTO_SESSION_MS))]);
+        const tok = sess && sess.data && sess.data.session && sess.data.session.access_token;
         if (!tok) throw Object.assign(new Error('auth'), { friendly: 'Your sign-in expired. Sign in again to use photo logging.' });
         const res = await fetch(`${String(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/${PHOTO_FN}`, {
           method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CFG.SUPABASE_ANON_KEY || '' },
           body: JSON.stringify(job.kind === 'text' ? { text: job.text, hint: job.hint } : { image: job.b64, mime: 'image/jpeg', hint: job.hint })
         });
-        let body = null; try { body = await res.json(); } catch (e) { body = null; }
+        let body = null, readFailed = false; try { body = await res.json(); } catch (e) { body = null; readFailed = true; }
         if (my !== job.seq || photoJob !== job) return;                                            // superseded or cancelled
-        if (!res.ok) { job.state = 'error'; job.error = (job.kind === 'text' && res.status === 400 && body && /^(image|body)$/.test(body.error || '')) ? 'Your server function needs the latest update before it can estimate from a description. Copy supabase/functions/food-photo/index.ts into your Supabase function again (see PHOTO-SETUP), then try once more.' : photoFriendlyError(res.status, body); renderPhotoModal(); return; }
+        job.timing = (body && body.timing) || null;
+        if (res.ok && readFailed) throw Object.assign(new Error('read'), { friendly: 'The AI’s answer was cut off before it finished arriving (the connection may have dropped). Try again.' });   // not an empty meal
+        if (!res.ok) { job.state = 'error'; job.secs = Math.round((Date.now() - job.t0) / 100) / 10; job.error = (job.kind === 'text' && res.status === 400 && body && /^(image|body)$/.test(body.error || '')) ? 'Your server function needs the latest update before it can estimate from a description. Copy supabase/functions/food-photo/index.ts into your Supabase function again (see PHOTO-SETUP), then try once more.' : photoFriendlyError(res.status, body); renderPhotoModal(); return; }
         job.items = ((body && body.items) || []).map((i, n) => ({ id: n, on: true, mult: 1, name: String(i.name || 'Food'), portion: String(i.portion || ''), confidence: i.confidence || 'medium',
           grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0,
           base: { grams: +i.grams || 0, calories: +i.calories || 0, protein_g: +i.protein_g || 0, carbs_g: +i.carbs_g || 0, fat_g: +i.fat_g || 0, fiber_g: +i.fiber_g || 0 } }));
-        job.notes = String((body && body.notes) || ''); job.credits = (body && body.credits) || null; job.provider = (body && body.provider) || ''; job.state = job.items.length ? 'results' : 'empty'; renderPhotoModal();
+        job.notes = String((body && body.notes) || ''); job.credits = (body && body.credits) || null; job.provider = (body && body.provider) || ''; job.secs = Math.round((Date.now() - job.t0) / 100) / 10; job.state = job.items.length ? 'results' : 'empty'; renderPhotoModal();
       } catch (e) {
         if (my !== job.seq || photoJob !== job) return;
-        job.state = 'error';
-        job.error = e && e.friendly ? e.friendly : (e && e.name === 'AbortError') ? 'The analysis took too long. Try again.' : (navigator.onLine === false ? 'You’re offline. Photo logging needs a connection.' : 'Couldn’t reach the server. Check your connection and try again.');
+        job.state = 'error'; job.secs = Math.round((Date.now() - job.t0) / 100) / 10;
+        job.error = e && e.friendly ? e.friendly : (e && e.name === 'AbortError') ? `The AI took longer than ${Math.round(PHOTO_TIMEOUT_MS / 1000)} seconds, so I stopped waiting. Try again — it’s usually much quicker.` : (navigator.onLine === false ? 'You’re offline. Photo logging needs a connection.' : 'Couldn’t reach the server. Check your connection and try again.');
         renderPhotoModal();
-      } finally { clearTimeout(timer); }
+      } finally { clearTimeout(timer); clearInterval(job.tick); job.secs = Math.round((Date.now() - job.t0) / 100) / 10; }
     }
-    function cancelMealPhoto() { photoJob = null; closeModal(); }
+    function cancelMealPhoto() { if (photoJob) clearInterval(photoJob.tick); photoJob = null; closeModal(); }
+    // How long it took and which AI models were tried, so a slow estimate can be traced to its cause.
+    const timingLine = j => { const t = j.timing, secs = (t && t.total != null) ? t.total : j.secs; if (secs == null) return ''; const tried = t && t.tried && t.tried.length ? ' · ' + t.tried.join(' → ') : ''; return `Took ${secs} s${tried}`; };
 
     // ---------------- review screen ----------------
     const confBadge = c => `<span class="conf conf-${esc(c)}">${c === 'high' ? 'Confident' : c === 'low' ? 'Rough guess' : 'Estimate'}</span>`;
@@ -4129,8 +4140,8 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       const isText = j.kind === 'text', thumb = isText ? `<div class="notice" style="margin:6px 0;">“${esc(j.text)}”</div>` : (j.preview ? `<img class="pthumb" src="${j.preview}" alt="Your meal photo" />` : '');
       const again = isText ? `<button type="button" class="btn-ghost" onclick="openDescribeMeal(photoJob.text)">Edit description</button>` : `<button type="button" class="btn-ghost" onclick="openMealPhoto('camera')">Retake photo</button>`;
       const pick = isText ? '' : `<button type="button" class="btn-ghost" onclick="openMealPhoto('gallery')">Choose from gallery</button>`;
-      if (j.state === 'busy') { showModal(`<h3>Looking at your meal…</h3>${thumb}<div class="item-meta center" style="padding:6px 0;">Estimating foods and portions. This usually takes a few seconds.</div><button type="button" onclick="cancelMealPhoto()">Cancel</button>`); return; }
-      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div>${(j.b64 || isText) ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<div class="row-2">${again}${pick || '<span></span>'}</div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
+      if (j.state === 'busy') { showModal(`<h3>Looking at your meal…</h3>${thumb}<div class="item-meta center" style="padding:6px 0;">Estimating foods and portions. This usually takes 5 to 15 seconds.</div><div class="item-meta center" id="ai-wait" style="min-height:1.3em;">0 s</div><button type="button" onclick="cancelMealPhoto()">Cancel</button>`); return; }
+      if (j.state === 'error') { showModal(`<h3>Couldn’t estimate this one</h3>${thumb}<div class="notice">${esc(j.error)}</div><div class="item-meta" style="margin:4px 0; word-break:break-word;">${esc(timingLine(j))}</div>${(j.b64 || isText) ? '<button type="button" class="btn-primary" onclick="analyzeMealPhoto(photoJob.hint)">Try again</button>' : ''}<div class="row-2">${again}${pick || '<span></span>'}</div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
       if (j.state === 'empty') { showModal(`<h3>No food found</h3>${thumb}<div class="notice">${esc(j.notes || (isText ? 'I couldn’t find a food or drink in that description.' : 'I couldn’t see any food or drink in this photo.'))}</div>${hintBox(j)}<div class="row-2">${again}${pick || '<span></span>'}</div><button type="button" onclick="cancelMealPhoto()">Close</button>`); return; }
       showModal(`<h3 style="margin-bottom:2px;">Here’s what I see</h3>
         ${isText ? `${thumb}<div class="item-meta" style="line-height:1.4; margin-bottom:6px;">${esc(j.notes) || 'Check the numbers and adjust anything that looks off.'}</div>` : `<div class="pwrap">${thumb}<div class="item-meta" style="line-height:1.4;">${esc(j.notes) || 'Check the portions and adjust anything that looks off.'}</div></div>`}
@@ -4140,7 +4151,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
         <div class="ptotal"><span>Total (<span id="photo-count">0</span> selected)</span><b id="photo-total"></b></div>
         <div class="row-2"><div><label>Add to</label><select id="photo-cat">${catOptions(j.cat)}</select></div><div><label>&nbsp;</label><button type="button" class="add-btn" id="photo-log" onclick="logPhotoItems()">Log selected</button></div></div>
         ${hintBox(j)}
-        <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} AI estimates used today` : ''}</div>
+        <div class="item-meta center">${j.credits ? `${j.credits.used} of ${j.credits.limit} AI estimates used today` : ''}${j.credits && timingLine(j) ? ' · ' : ''}${esc(j.timing ? `${j.timing.total} s` : (j.secs != null ? j.secs + ' s' : ''))}</div>
         <div class="row-2">${again}<button type="button" onclick="cancelMealPhoto()">Cancel</button></div>`);
       photoTotals();
     }
