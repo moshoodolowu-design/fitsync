@@ -122,8 +122,18 @@ th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-a
 </tr>
 <tr>
 <td><code>GEMINI_MODELS</code></td>
-<td>Gemini models to try, in order, separated by commas</td>
-<td><code>gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite</code></td>
+<td>Gemini models to try, in order, separated by commas. The default puts the fastest first.</td>
+<td><code>gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash</code></td>
+</tr>
+<tr>
+<td><code>GEMINI_THINKING</code></td>
+<td>How hard Gemini “thinks” before answering: <code>low</code> (default, fast), <code>minimal</code> (fastest), <code>medium</code>, <code>high</code>, or <code>default</code> (slowest)</td>
+<td><code>low</code></td>
+</tr>
+<tr>
+<td><code>AI_TIMEOUT_MS</code></td>
+<td>Longest wait for one AI attempt, in milliseconds</td>
+<td><code>25000</code></td>
 </tr>
 <tr>
 <td><code>ANTHROPIC_MODEL</code></td>
@@ -189,6 +199,14 @@ th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-a
 </tr>
 </tbody>
 </table>
+<h2>If an estimate is slow</h2>
+<ul>
+<li>A normal estimate takes about <strong>5 to 15 seconds</strong>. The screen shows a live timer. After 50 seconds the app stops waiting and tells you.</li>
+<li>If one fails or is slow, the screen shows <strong>how long it took and which AI models were tried</strong>, for example <code>gemini-3.5-flash-lite 429 0.4s → gemini-3.6-flash 200 5.1s</code>. A <code>429</code> means Google's free limit was hit on that model and the next one was used.</li>
+<li>Make sure your server function is the <strong>latest version</strong> (copy <code>supabase/functions/food-photo/index.ts</code> from GitHub again and deploy). Older versions let Gemini think for a long time.</li>
+<li>Still slow? Try <code>GEMINI_THINKING</code> = <code>minimal</code>, or switch to a different provider.</li>
+<li>Supabase's <strong>Edge Functions → food-photo → Logs</strong> also records each request's timing.</li>
+</ul>
 <h2>Good to know</h2>
 <ul>
 <li><strong>Estimates, not measurements.</strong> Portions from a photo can be off by 20 to 30 percent or more, especially with sauces, soups and mixed dishes. That's why you review before logging. The more of the plate is visible, the better.</li>
