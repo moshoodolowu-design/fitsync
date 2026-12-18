@@ -492,7 +492,7 @@
       </div>
       <div class="hero-stats">
         <div class="hs"><i style="background:var(--cal)"></i><div><b id="ring-food">0</b><small>Eaten</small></div></div>
-        <div class="hs"><i style="background:var(--workout)"></i><div><b id="ring-burn">0</b><small>Exercise</small></div></div>
+        <div class="hs" role="button" tabindex="0" style="cursor:pointer" aria-label="Show where exercise calories come from" onclick="event.stopPropagation(); openExerciseBreakdown()"><i style="background:var(--workout)"></i><div><b id="ring-burn">0</b><small>Exercise ›</small></div></div>
         <div class="hs"><i style="background:var(--track)"></i><div><b id="ring-goal">0</b><small>Goal</small></div></div>
       </div>
     </div>
@@ -833,6 +833,12 @@
   <li><strong>Undo:</strong> deleting a food or a set shows an Undo button for a few seconds. The water screen also has Undo last.</li>
   <li>Set your steps, water, sleep and weekly workout goals in <em>More → Goals &amp; calculator</em>.</li></ul></div></details>
 
+<details class="help"><summary>How exercise calories are worked out</summary><div class="help-body"><ul class="plain">
+  <li>The <strong>Exercise</strong> number on Home (tap it for the breakdown) is added back to your calorie budget.</li>
+  <li><strong>Your own number wins.</strong> If you type a figure in the daily check-in, that is used. Leave it blank for automatic.</li>
+  <li><strong>Automatic</strong> = what your watch or phone recorded (active calories, or your workouts) <strong>plus an estimate for the sets you log</strong>. The estimate uses your reps, effort (RPE) and your latest weight, and counts only calories above resting. It is rough: a few sets are about 20–40 kcal.</li>
+  <li>If your watch already recorded a <em>strength workout</em> that day, the sets estimate is skipped so nothing is counted twice. You can switch the sets estimate off in the breakdown.</li></ul></div></details>
+
 <details class="help"><summary>Using FitSync on an iPhone</summary><div class="help-body"><ul class="plain">
   <li><strong>Install it:</strong> open the FitSync web address in <em>Safari</em>, tap <em>Share</em> (the square with an arrow), then <em>Add to Home Screen</em>. It then opens full screen like an app and keeps your data.</li>
   <li><strong>Signing in:</strong> on the sign-in screen tap <em>Email me a sign-in link</em>, then type the <strong>code</strong> from that email into the code box. (A link in the email would open Safari instead of the Home Screen app, so use the code.)</li>
@@ -1078,7 +1084,7 @@
           <div><label>Thigh (in)</label><input type="number" id="bio-thigh" step="0.1" /></div>
         </div></details>
       <div class="row-2" style="margin-top:4px;">
-        <div><label>Active Calories Burned</label><input type="number" id="bio-burn" placeholder="350 kcal" min="0" /></div>
+        <div><label>Exercise calories <span style="font-weight:500; opacity:.8;">(optional; blank = automatic)</span></label><input type="number" id="bio-burn" placeholder="350 kcal" min="0" /></div>
         <div><label>Daily Steps</label><input type="number" id="bio-steps" placeholder="8500" min="0" /></div>
       </div>
       <span class="card-title" style="margin-top:8px;">🩹 Daily Joint &amp; Supplement Checklist</span>
@@ -1097,8 +1103,12 @@
     // ====================================================================
     // FitSync Elite v2 — local-first, account-based, squad-capable PWA
     // ====================================================================
-    const APP_VERSION = '4.1.2';
+    const APP_VERSION = '4.2.0';
     const CHANGELOG = [
+      { v: '4.2.0', d: '2026-12-17', items: [
+        'Exercise calories are now automatic: the sets you log are estimated (from reps, effort and your weight), watch-recorded workouts are counted, and a number you type always wins. Tap Exercise on Home to see the breakdown',
+        'The check-in box is now an optional override: leave it blank to use the automatic figure'
+      ]},
       { v: '4.1.2', d: '2026-12-16', items: [
         'AI estimates are much faster and can no longer stall for minutes: the AI is told not to over-think, there is a hard time limit, a live timer shows while you wait, and slow or failed estimates show where the time went'
       ]},
@@ -1988,6 +1998,45 @@
     }
 
     // ---------------- Body, water, steps ----------------
+    // ---------------- exercise calories ----------------
+    // "Exercise" = a number you typed (it wins), otherwise what your watch/phone recorded, plus an estimate for the sets you logged.
+    // The sets estimate is skipped if your watch already recorded a strength workout that day, so nothing is counted twice.
+    const SET_REP_SEC = 3, SET_REST_SEC = 75, DEFAULT_LBS = 165;
+    const manualBurnValue = b => (b && (b.burnManual || (Number(b.burn) > 0 && !(Number(b.burnHealth) > 0)))) ? (Number(b.burn) || 0) : 0;
+    function weightLbsOn(d) { let best = '', w = 0; for (const k in bios) { const v = Number(bios[k] && bios[k].weight); if (k <= d && v > 0 && k > best) { best = k; w = v; } } return w; }
+    function estimateSets(d) {                                          // net calories (above resting) for the sets logged on a day, from standard exercise-intensity values
+      const day = lifts.filter(l => l.date === d), lbs = weightLbsOn(d), out = { kcal: 0, mins: 0, sets: 0, lbs, assumed: !lbs };
+      if (!day.length) return out;
+      const kg = (lbs || DEFAULT_LBS) * 0.4536; let metMins = 0;
+      day.forEach(l => { const sets = Math.max(1, Number(l.sets) || 1), reps = Math.max(1, Number(l.reps) || 10), rpe = Number(l.rpe) || 7, m = sets * (reps * SET_REP_SEC + SET_REST_SEC) / 60, met = rpe >= 9 ? 6 : rpe >= 7 ? 4.5 : 3.5; out.mins += m; out.sets += sets; metMins += m * met; });
+      out.kcal = Math.max(0, Math.round(((metMins / out.mins) - 1) * kg * (out.mins / 60))); out.mins = Math.round(out.mins); return out;
+    }
+    function exerciseCals(d) {
+      const b = bios[d] || {}, health = Number(b.burnHealth) || 0, typed = manualBurnValue(b);
+      const acts = (typeof activities !== 'undefined' ? activities : []).filter(a => a.date === d), actKcal = Math.round(acts.reduce((s, a) => s + (Number(a.kcal) || 0), 0));
+      const device = health > 0 ? health : actKcal, deviceFrom = health > 0 ? 'active calories' : actKcal > 0 ? 'recorded workouts' : '';
+      const strengthDevice = acts.some(a => /strength|weight|resistance|gym/i.test(String(a.type || ''))), est = estimateSets(d);
+      const skip = typed > 0 ? 'typed' : goals.countSets === false ? 'off' : strengthDevice ? 'device' : !est.sets ? 'none' : '';
+      const sets = skip ? 0 : est.kcal;
+      return { total: typed > 0 ? Math.round(typed) : Math.round(device + sets), typed: Math.round(typed), device, deviceFrom, sets, skip, est };
+    }
+    function openExerciseBreakdown() {
+      const d = dateInput.value, x = exerciseCals(d), on = goals.countSets !== false;
+      const line = (label, val, note) => `<div style="display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--border);"><div><b>${label}</b>${note ? `<div class="item-meta" style="line-height:1.35; margin-top:2px;">${note}</div>` : ''}</div><b style="white-space:nowrap;">${val}</b></div>`;
+      const why = { off: 'Turned off below.', device: 'Not added: your watch already recorded a strength workout.', none: 'No sets logged for this day.' };
+      let rows;
+      if (x.typed) rows = line('Your own number', `${x.typed} kcal`, 'You typed this in the daily check-in, so it replaces the automatic figures. Clear that box to go back to automatic.');
+      else rows = line('Watch / phone', x.device ? `${x.device} kcal` : '—', x.device ? (x.deviceFrom === 'active calories' ? 'Active calories from Health Connect.' : 'Calories recorded with your workouts.') : 'Nothing recorded for this day.')
+        + line('Logged sets (estimate)', x.sets ? `${x.sets} kcal` : '—', x.sets ? `${x.est.sets} sets, about ${x.est.mins} min, at ${x.est.assumed ? DEFAULT_LBS + ' lb (log your weight for a better estimate)' : x.est.lbs + ' lb (your latest weight)'}.` : (why[x.skip] || ''));
+      showModal(`<h3 style="margin-bottom:2px;">Exercise calories</h3><div class="item-meta" style="margin-bottom:4px;">${esc(d === todayStr() ? 'Today' : d)}</div>
+        ${rows}<div style="display:flex; justify-content:space-between; padding:10px 0;"><b style="font-size:1.05rem;">Total</b><b style="font-size:1.05rem;">${x.total} kcal</b></div>
+        <div class="item-meta" style="line-height:1.4; margin-bottom:8px;">Set estimates use standard exercise-intensity values and your weight, so treat them as rough. Your watch’s own numbers are usually more accurate.</div>
+        <button type="button" class="btn-ghost" onclick="toggleCountSets()">Count logged sets: ${on ? 'On' : 'Off'} (tap to change)</button>
+        <button type="button" class="btn-ghost" onclick="closeModal(); openBodySheet(); setTimeout(() => { const e = $('bio-burn'); if (e) e.focus(); }, 400)">Enter my own number</button>
+        <button type="button" onclick="closeModal()">Close</button>`);
+    }
+    function toggleCountSets() { goals.countSets = goals.countSets === false; persist(); syncGoals(); render(); openExerciseBreakdown(); }
+
     const emptyBio = d => ({ date: d, water: 0, steps: 0, burn: 0, weight: '', bf: '', waist: '', chest: '', hips: '', arm: '', thigh: '', sleep: '', creatine: false, b12: false, elbow: false, knee: false });
     function getDayBio(d) { if (!bios[d]) bios[d] = emptyBio(d); return bios[d]; }
     function addSteps(c) { const d = dateInput.value, b = getDayBio(d); b.steps = (Number(b.steps) || 0) + c; b.stepsManual = (Number(b.stepsManual) || 0) + c; persist(); syncDayBio(d); render(); }
@@ -2035,7 +2084,7 @@
       let n = 0, sF = 0, sB = 0, sN = 0, sP = 0, sC = 0, sFat = 0, sFib = 0, rows = '';
       for (let i = 6; i >= 0; i--) {
         const d = new Date(endStr + 'T00:00:00'); d.setDate(d.getDate() - i);
-        const dStr = d.toLocaleDateString('en-CA'), dm = meals.filter(m => m.date === dStr), burn = Number((bios[dStr] || {}).burn) || 0;
+        const dStr = d.toLocaleDateString('en-CA'), dm = meals.filter(m => m.date === dStr), burn = exerciseCals(dStr).total;
         const food = dm.reduce((s, m) => s + m.cals, 0), pro = dm.reduce((s, m) => s + m.pro, 0), carb = dm.reduce((s, m) => s + (m.carb || 0), 0);
         const fat = dm.reduce((s, m) => s + (m.fat || 0), 0), fib = dm.reduce((s, m) => s + (m.fib || 0), 0), net = food - burn;
         const has = dm.length > 0 || burn > 0;
@@ -2690,7 +2739,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       if (kind === 'lifts') return csvRows([['date', 'exercise', 'muscle', 'sets', 'reps', 'weight_lbs', 'volume_lbs', 'est_1rm_lbs', 'rpe', 'joint_pain_0_10', 'notes'],
         ...lifts.slice().sort((a, b) => a.date.localeCompare(b.date)).map(l => [l.date, l.name, l.muscle || inferMuscleGroup(l.name), l.sets, l.reps, l.weight, l.sets * l.reps * l.weight, calc1RM(l.weight, l.reps), l.rpe || '', l.joint || 0, l.notes || ''])]);
       return csvRows([['date', 'weight_lbs', 'body_fat_pct', 'waist_in', 'chest_in', 'hips_in', 'arm_in', 'thigh_in', 'sleep_hrs', 'active_kcal', 'steps', 'water_ml'],
-        ...Object.keys(bios).sort().filter(d => bios[d]).map(d => { const b = bios[d]; return [d, b.weight || '', b.bf || '', b.waist || '', b.chest || '', b.hips || '', b.arm || '', b.thigh || '', b.sleep || '', b.burn || 0, b.steps || 0, b.water || 0]; })]);
+        ...Object.keys(bios).sort().filter(d => bios[d]).map(d => { const b = bios[d]; return [d, b.weight || '', b.bf || '', b.waist || '', b.chest || '', b.hips || '', b.arm || '', b.thigh || '', b.sleep || '', exerciseCals(d).total, b.steps || 0, b.water || 0]; })]);
     }
     async function exportCsv(kind) { if (await downloadText(`fitsync_${kind}_${todayStr()}.csv`, buildCsv(kind), 'text/csv')) toast(`Exported ${kind} CSV`); }
 
@@ -3017,7 +3066,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function render() {
       const d = dateInput.value, bio = bios[d] || emptyBio(d);
       const dayMeals = meals.filter(m => m.date === d), dayLifts = lifts.filter(l => l.date === d);
-      const tot = sumNutr(dayMeals), burned = Number(bio.burn) || 0, rem = Math.round(goals.cals - tot.cals + burned);
+      const tot = sumNutr(dayMeals), burned = exerciseCals(d).total, rem = Math.round(goals.cals - tot.cals + burned);
 
       $('date-label-text').textContent = fmtDateLabel(d); renderWeekStrip(d);
       const streak = calcStreak(); $('streak-badge').textContent = `🔥 ${streak} day${streak === 1 ? '' : 's'}`;
@@ -3071,7 +3120,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
       // body sheet inputs
       if (!$('sheet-body').classList.contains('open')) {                      // never overwrite what you're typing while the check-in is open
         $('bio-weight').value = bio.weight || ''; $('bio-bf').value = bio.bf || ''; $('bio-waist').value = bio.waist || '';
-        $('bio-sleep').value = bio.sleep || ''; $('bio-burn').value = bio.burn || ''; $('bio-steps').value = bio.steps || '';
+        $('bio-sleep').value = bio.sleep || ''; $('bio-burn').value = manualBurnValue(bio) || ''; $('bio-burn').placeholder = exerciseCals(d).total ? exerciseCals(d).total + ' kcal (automatic)' : '350 kcal'; $('bio-steps').value = bio.steps || '';
         $('bio-chest').value = bio.chest || ''; $('bio-hips').value = bio.hips || ''; $('bio-arm').value = bio.arm || ''; $('bio-thigh').value = bio.thigh || '';
         $('chk-creatine').checked = !!bio.creatine; $('chk-b12').checked = !!bio.b12; $('chk-elbow').checked = !!bio.elbow; $('chk-knee').checked = !!bio.knee;
         snapBodyForm();
@@ -3281,7 +3330,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     }
     function buildInsights(d) {
       const out = [], hour = new Date().getHours(), isToday = d === todayStr(), bio = bios[d] || {}, dayMeals = meals.filter(m => m.date === d);
-      const tot = sumNutr(dayMeals), burned = Number(bio.burn) || 0, rem = Math.round(goals.cals - tot.cals + burned), water = bio.water || 0, steps = bio.steps || 0, sGoal = goals.steps || 8000;
+      const tot = sumNutr(dayMeals), burned = exerciseCals(d).total, rem = Math.round(goals.cals - tot.cals + burned), water = bio.water || 0, steps = bio.steps || 0, sGoal = goals.steps || 8000;
       const add = (tone, icon, text, act, label) => out.push({ tone, icon, text, act, label });
       if (!dayMeals.length && isToday) add('info', 'book', `Nothing logged yet today. Your budget is ${Number(goals.cals).toLocaleString()} kcal.`, 'food', 'Add food');
       if (dayMeals.length && rem < 0) add('warn', 'flame', `You’re ${Math.abs(rem).toLocaleString()} kcal over today’s goal. A walk or a lighter next meal evens it out.`);
@@ -4346,7 +4395,7 @@ Single-Leg Decline Squat|Tendon Prehab|Bodyweight`.split('\n').map(l => { const 
     function saveBodyForm() {
       const d = dateInput.value, b = getDayBio(d); b.date = d;
       // "changed" means different from what the form showed when it was filled in, so a sync that landed meanwhile is never overwritten
-      const changed = k => { const v = $(BODY_FIELDS[k]).value.trim(); return bodySnap ? v !== bodySnap[k] : v !== String(b[k] == null ? '' : b[k]); };
+      const changed = k => { const v = $(BODY_FIELDS[k]).value.trim(); return bodySnap ? v !== bodySnap[k] : v !== String(k === 'burn' ? (manualBurnValue(b) || '') : (b[k] == null ? '' : b[k])); };
       ['weight', 'bf', 'waist', 'chest', 'hips', 'arm', 'thigh'].forEach(k => { if (changed(k)) b[k] = $(BODY_FIELDS[k]).value.trim(); });
       if (changed('sleep')) { const sl = $('bio-sleep').value.trim(); b.sleep = sl; b.sleepManual = typeof b.sleepHealth === 'number' && Math.abs(Number(sl) - b.sleepHealth) > 0.05; }
       if (changed('burn')) { const n = Number($('bio-burn').value) || 0; b.burn = n; b.burnManual = n > 0 && n !== Number(b.burnHealth || 0); }
